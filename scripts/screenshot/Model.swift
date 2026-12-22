@@ -1,5 +1,6 @@
 // A stand-in for AppModel with example Macs, so the real window can be drawn without starting the app.
 import AppKit
+import FreeportCore
 
 struct PairRequest: Equatable { let name: String }
 struct PINShown: Equatable { let transfer = UUID(); let name: String; let pin: String }
@@ -13,6 +14,9 @@ struct PINAsked: Equatable { let id = UUID(); let name: String; let isRetry: Boo
     var waiting: [URL] = []
     var message: String?
     var isNetworkDenied = false
+    var problem: String?
+    var isHolding = false
+    var paired: [Device] = []
     var isWindowOpen = false
     var isRecording = false
     var shortcut: Shortcut? = .standard
@@ -40,5 +44,5 @@ struct PINAsked: Equatable { let id = UUID(); let name: String; let isRetry: Boo
     func reveal(_ urls: [URL]) {}
     func send(_ urls: [URL], to id: String) {}
     func isPaired(_ row: Row) -> Bool { true }
-    func unpair(_ row: Row) {}
+    func unpair(_ id: String) {}
 }

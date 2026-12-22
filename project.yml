@@ -1,4 +1,4 @@
-name: Catapult
+name: Freeport
 options:
   deploymentTarget: { macOS: "14.0" }
   createIntermediateGroups: true
@@ -7,46 +7,62 @@ settings:
   base:
     ARCHS: arm64
     SWIFT_VERSION: "6.0"
-    MARKETING_VERSION: "0.3.2"
-    CURRENT_PROJECT_VERSION: "1"
+    MARKETING_VERSION: "1.0.0"
+    # Grows with every build that is released, and never starts again.
+    CURRENT_PROJECT_VERSION: "10"
     CODE_SIGN_STYLE: Automatic
     ENABLE_HARDENED_RUNTIME: YES
-targets:
-  CatapultCore:
-    type: library.static
-    platform: macOS
-    sources: [Sources/CatapultCore]
-    settings: { base: { DEFINES_MODULE: YES } }
-  Catapult:
+targetTemplates:
+  App:
     type: application
     platform: macOS
     sources:
-      - Sources/Catapult
+      - Sources/Freeport
       - { path: Licenses/Lucide.txt, buildPhase: resources }
-      - { path: build/Catapult.icns, buildPhase: resources, optional: true }
-    dependencies: [{ target: CatapultCore }]
+      - { path: build/Freeport.icns, buildPhase: resources, optional: true }
+    dependencies: [{ target: FreeportCore }]
     info:
-      path: Config/Catapult-Info.plist
+      path: Config/${target_name}-Info.plist
       properties:
-        CFBundleDisplayName: Catapult
-        CFBundleIconFile: Catapult
+        CFBundleDisplayName: ${target_name}
+        CFBundleIconFile: Freeport
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSUIElement: true
-        NSLocalNetworkUsageDescription: Catapult finds your other Macs on the local network and sends files straight to them.
+        LSApplicationCategoryType: public.app-category.utilities
+        NSHumanReadableCopyright: Copyright © 2026 Freeport authors. MIT License.
+        NSLocalNetworkUsageDescription: ${target_name} finds your other Macs on the local network and sends files straight to them.
+        # Still the former name, see Node.service.
         NSBonjourServices: [_catapult._tcp]
-        CatapultTeam: $(DEVELOPMENT_TEAM)
-        CatapultUpdateRepository: $(CATAPULT_UPDATE_REPOSITORY)
-    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: co.superdone.catapult } }
-  CatapultCoreTests:
+        FreeportTeam: $(DEVELOPMENT_TEAM)
+        FreeportUpdateRepository: $(FREEPORT_UPDATE_REPOSITORY)
+    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: "${identifier}" } }
+targets:
+  FreeportCore:
+    type: library.static
+    platform: macOS
+    sources: [Sources/FreeportCore]
+    settings: { base: { DEFINES_MODULE: YES } }
+  Freeport:
+    templates: [App]
+    templateAttributes: { identifier: co.superdone.freeport }
+  # The last app with the former name. Older copies update to it, and it then puts the Freeport.zip that it holds in its place.
+  Catapult:
+    templates: [App]
+    templateAttributes: { identifier: co.superdone.catapult }
+    sources:
+      - { path: build/Freeport.zip, buildPhase: resources, optional: true }
+  FreeportCoreTests:
     type: bundle.unit-test
     platform: macOS
-    sources: [Tests/CatapultCoreTests]
-    dependencies: [{ target: CatapultCore }]
+    sources: [Tests/FreeportCoreTests]
+    dependencies: [{ target: FreeportCore }]
     settings: { base: { GENERATE_INFOPLIST_FILE: YES, CODE_SIGN_STYLE: Manual, CODE_SIGN_IDENTITY: "-", DEVELOPMENT_TEAM: "" } }
 schemes:
+  Freeport:
+    build: { targets: { Freeport: all } }
   Catapult:
     build: { targets: { Catapult: all } }
   Tests:
-    build: { targets: { CatapultCoreTests: [test] } }
-    test: { targets: [CatapultCoreTests] }
+    build: { targets: { FreeportCoreTests: [test] } }
+    test: { targets: [FreeportCoreTests] }

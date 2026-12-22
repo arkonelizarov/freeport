@@ -1,4 +1,4 @@
-// Writes an .iconset folder: run by build.sh together with Sources/Catapult/Logo.swift.
+// Writes an .iconset folder: run by build.sh together with Sources/Freeport/Logo.swift.
 import AppKit
 
 @main struct IconTool {

@@ -8,5 +8,5 @@ build/
 xcuserdata/
 Config/Local.xcconfig
 Config/*.plist
-Catapult.xcodeproj/
+*.xcodeproj/
 docs/ru/

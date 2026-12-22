@@ -1,4 +1,4 @@
-# Security of Catapult
+# Security of Freeport
 
 ## Common to all Superdone apps
 
@@ -39,7 +39,7 @@
 
 ## 6. What this does not protect from
 
-- 6.1. On the local network others can see the name of your Mac and that Catapult runs on it.
+- 6.1. On the local network others can see the name of your Mac and that Freeport runs on it.
 - 6.2. A paired Mac can send any file. Whether to open it is up to you.
 
 In detail: [SECURITY-STANDARD.md](SECURITY-STANDARD.md)

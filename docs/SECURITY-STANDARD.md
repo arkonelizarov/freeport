@@ -1,4 +1,4 @@
-# Security of Catapult, in detail
+# Security of Freeport, in detail
 
 The short version: [SECURITY-STANDARD-SUMMARY.md](SECURITY-STANDARD-SUMMARY.md)
 
@@ -38,7 +38,7 @@ The short version: [SECURITY-STANDARD-SUMMARY.md](SECURITY-STANDARD-SUMMARY.md)
 - 3.7. The PIN is random, new for every connection and shown only on the screen. A recorded exchange does not help to guess it: CPace.
 - 3.8. At most three guesses per PIN. Every attempt that was started and did not end in pairing counts as failed, and the pauses grow.
 - 3.9. Trust is mutual: if one Mac has forgotten the other, a new PIN is needed.
-- 3.10. **Unpair** works at once, and stops what is on its way.
+- 3.10. **Unpair** works at once, stops what is on its way, and is also there for a Mac that is not around.
 
 ### Receiving files
 
@@ -46,7 +46,7 @@ The short version: [SECURITY-STANDARD-SUMMARY.md](SECURITY-STANDARD-SUMMARY.md)
 - 3.12. Paths and links cannot lead out of a delivery, and links are made last.
 - 3.13. What has not fully arrived does not appear in the folder and is deleted.
 - 3.14. Every file and folder gets the `com.apple.quarantine` mark. Nothing opens by itself.
-- 3.15. There are limits for the size, which must fit the free space and what was announced, the number of files, the number of connections from Macs that have not shown who they are, and the time to wait for an answer while connecting and pairing.
+- 3.15. There are limits for the size, which must fit the free space and what was announced, the number of files, the length of paths, the number of connections from Macs that have not shown who they are, and the time to wait: for an answer while connecting and pairing, and for anything to move after that.
 
 ## 4. macOS permissions
 
@@ -54,17 +54,17 @@ The short version: [SECURITY-STANDARD-SUMMARY.md](SECURITY-STANDARD-SUMMARY.md)
 
 ## 5. What is stored
 
-- 5.1. The permanent key, in the Keychain.
+- 5.1. The permanent key, in the Keychain. It belongs to one Mac: moved to another one, it is replaced there.
 - 5.2. The list of paired Macs, in a file only for this user.
-- 5.3. Received files, in the chosen folder.
+- 5.3. Received files, in the chosen folder. A folder that Freeport makes is closed to other users of this Mac.
 
 ## 6. Network connections beyond the common ones
 
-- 6.1. Other Macs with Catapult, on the local network and directly. There are no servers in between.
+- 6.1. Other Macs with Freeport, on the local network and directly. There are no servers in between.
 
 ## 7. What this does not protect from
 
-- 7.1. On the local network, the name of the Mac and the fingerprint of its key can be seen, and how much it sends.
+- 7.1. On the local network, the name of the Mac, the fingerprint of its key and a number that tells two Macs with the same key apart can be seen, and how much it sends.
 - 7.2. A paired Mac can send any file. Whether to open it is up to the person.
 
 ## 8. Checklist
