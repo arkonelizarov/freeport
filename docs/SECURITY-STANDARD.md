@@ -6,7 +6,7 @@ The short version: [SECURITY-STANDARD-SUMMARY.md](SECURITY-STANDARD-SUMMARY.md)
 
 - No analytics, no ads, no crash reports sent anywhere.
 - The app asks GitHub for its latest release and downloads it from there. You can turn this off with Auto-update.
-- An update is installed only if it is signed by the same developer, notarized by Apple and newer than the installed version. The check is repeated right before the app is replaced.
+- An update is installed only if it is signed by the same developer, notarized by Apple, and has both a newer version and a larger build number than the installed copy. The check is repeated right before the app is replaced.
 - Passwords, keys and what you type or dictate are never written to the log.
 - Every release is reviewed for security before it is published.
 - To report a vulnerability privately, see [SECURITY.md](../SECURITY.md).

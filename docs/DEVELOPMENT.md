@@ -17,6 +17,8 @@ DEVELOPMENT_TEAM = ABCDE12345
 FREEPORT_UPDATE_REPOSITORY = your-name/your-repo
 ```
 
+**Versions** are written as Apple does: `1.0.2 (12)`, the version and in brackets the build number (`MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in `project.yml`). The version follows semver. The build number grows by exactly one with every release, never starts again and went on from Catapult, so an old build can never pass for a new one. Tags and file names have no brackets: `v1.0.2`, `Freeport.zip`. A release is named "Freeport 1.0.2 (12)".
+
 ## Architecture
 
 ```mermaid
@@ -90,7 +92,7 @@ The key, the list and the choices stay until the user removes them, also when Fr
 - **Waiting.** A question about pairing ends after three minutes, or when the other Mac leaves. A transfer in which nothing has moved for ten minutes is given up. A very large file that is still in iCloud may take longer than that to arrive on the Mac that sends it; then it has to be downloaded first.
 - **The shortcut.** Freeport asks macOS for the keys for itself alone, and looks through the shortcuts of macOS. An app that took the same keys without asking for them alone is not noticed: macOS does not tell.
 - **The portal.** `PortalMotion` in `FreeportCore` knows where everything is at each moment, `PortalView` draws it, and a small Metal shader in `Portal` draws the light. The shader is part of the source and is compiled on the Mac when the window first opens, so building needs no Metal toolchain. Nothing is drawn while nothing moves, in a closed window, or with Reduce Motion, which shows each state as a still picture.
-- **Updating.** Freeport asks GitHub for the latest release a minute after it starts and then every hour. A download replaces the app only if it is signed with the same team's Developer ID, notarized and newer. This is checked when it arrives and again right before the swap, which waits until no files are moving and the window is closed or has not been used for five minutes. The new copy opens without a window, and is opened again if macOS did not start it the first time.
+- **Updating.** Freeport asks GitHub for the latest release a minute after it starts and then every hour. A download replaces the app only if it is signed with the same team's Developer ID, notarized, of a newer version and with a larger build number. This is checked when it arrives and again right before the swap, which waits until no files are moving and the window is closed or has not been used for five minutes. The new copy opens without a window, and is opened again if macOS did not start it the first time.
 - **The disk image.** `scripts/dmg` makes it, the same for every Superdone app. Opened from there or from another read-only place, Freeport works, asks to be moved to Applications, and neither turns on Auto-launch nor updates itself. Its first start is the first one from an ordinary place. If the user turns on Auto-launch in the image, that start makes a new login item, because the first one may lead to the image; turned off there, it stays off.
 - **The menu bar icon.** The portal alone, dimmed while no other Mac is near. While files move, zeros and ones fly through it from left to right; with Reduce Motion they stand still.
 

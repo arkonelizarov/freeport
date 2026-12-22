@@ -46,9 +46,22 @@ struct Release: Equatable, Sendable {
 
     /// Read from the disk every time. `Bundle` remembers its first answer for a path.
     static func version(of app: URL) -> Version? {
-        guard let data = try? Data(contentsOf: app.appending(path: "Contents/Info.plist")),
-              let info = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
-              let version = info["CFBundleShortVersionString"] as? String else { return nil }
-        return Version(version)
+        (info(of: app)?["CFBundleShortVersionString"] as? String).flatMap(Version.init)
+    }
+
+    /// The build number, which grows by one with every release and never starts again.
+    static func build(of app: URL) -> Int? {
+        (info(of: app)?["CFBundleVersion"] as? String).flatMap(build)
+    }
+
+    /// Only plain digits, as the build script writes them.
+    public static func build(_ text: String) -> Int? {
+        guard !text.isEmpty, text.count < 10, text.allSatisfy({ ("0"..."9").contains($0) }), let number = Int(text), number > 0 else { return nil }
+        return number
+    }
+
+    private static func info(of app: URL) -> [String: Any]? {
+        guard let data = try? Data(contentsOf: app.appending(path: "Contents/Info.plist")) else { return nil }
+        return try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
     }
 }

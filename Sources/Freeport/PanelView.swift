@@ -98,7 +98,11 @@ struct PanelView: View {
         return model.isNetworkDenied ? "No access to the network" : "Looking for Macs…"
     }
 
-    private var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "" }
+    /// As Apple writes it: the version, and in brackets the build number, which counts every release.
+    private var version: String {
+        let info = Bundle.main.infoDictionary ?? [:]
+        return "\(info["CFBundleShortVersionString"] as? String ?? "") (\(info["CFBundleVersion"] as? String ?? ""))"
+    }
 
     private var footer: some View {
         HStack(spacing: 6) {
