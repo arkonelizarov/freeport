@@ -86,9 +86,9 @@ enum Logo {
         context.restoreGState()
     }
 
-    /// A template image, so macOS tints it for light and dark menu bars. The portal is about 14 pt high, as tall as Wi-Fi or the battery look.
+    /// A template image, so macOS tints it for light and dark menu bars.
     static func menuBarImage(_ pose: Pose) -> NSImage {
-        let image = NSImage(size: NSSize(width: 15, height: 15), flipped: false) { bounds in
+        let image = NSImage(size: NSSize(width: 19, height: 19), flipped: false) { bounds in
             draw(in: bounds, color: .black) { context in
                 context.addPath(small)
                 context.fillPath()
