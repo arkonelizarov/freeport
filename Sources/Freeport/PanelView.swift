@@ -140,6 +140,9 @@ struct PanelView: View {
                 .font(.caption)
                 // A long one takes two lines, so that it never covers the icons.
                 .multilineTextAlignment(.center)
+                // A long path keeps one line and loses its middle, so its start and the folder's name stay.
+                .lineLimit(isFolderTip ? 1 : nil)
+                .truncationMode(.middle)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
@@ -153,6 +156,8 @@ struct PanelView: View {
 
     /// Where files really land, so it is right after the folder is changed.
     private var openFolder: String { "Open \(ReceivedFolder.shown(AppModel.folder))" }
+
+    private var isFolderTip: Bool { hovered == .folder && !model.isRecording }
 
     private var tipText: String? {
         if model.isRecording { return "Press new keys · ⌫ turns off" }

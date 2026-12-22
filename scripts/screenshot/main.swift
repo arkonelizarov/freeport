@@ -78,7 +78,12 @@ MainActor.assumeIsolated {
         shoot(AppModel([air], message: "Turn on Auto-launch to receive files after a restart. Pair your Macs again: this Mac has a new key. "
                 + "If macOS asks, allow the local network again, so that Freeport finds your Macs.")),
         shoot(AppModel([air], message: "Catapult is now called Freeport. If macOS asks, allow the local network again, so that Freeport finds your Macs.")),
-        shoot(special(note: "Move Freeport to Applications to update"), hovered: .update), shoot(off(), hovered: .shortcut), shoot(AppModel([air, mini]), hovered: .folder),
+        shoot(special(note: "Move Freeport to Applications to update"), hovered: .update), shoot(off(), hovered: .shortcut), shoot(AppModel([air, mini]), hovered: .folder), {
+            let folder = AppModel.folder
+            AppModel.folder = URL(filePath: "/Volumes/Archive Disk/Projects 2026/Photos from the trip to the mountains/Received")
+            defer { AppModel.folder = folder }
+            return shoot(AppModel([air, mini]), dark: true, hovered: .folder)
+        }(),
         shoot(special(problem: "Freeport could not read its key from the Keychain. Quit Freeport and open it again.")),
         shoot(AppModel([transfer(.done, 100)]), dark: true),
         shoot(AppModel([air, mini]), isPointerInside: true), shoot(AppModel([air, mini]), dark: true, isPointerInside: true),

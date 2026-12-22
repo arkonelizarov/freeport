@@ -7,7 +7,7 @@ struct PINShown: Equatable { let transfer = UUID(); let name: String; let pin: S
 struct PINAsked: Equatable { let id = UUID(); let name: String; let isRetry: Bool }
 
 @MainActor final class AppModel: ObservableObject {
-    nonisolated static var folder: URL { URL.homeDirectory.appending(path: "Freeport") }
+    nonisolated(unsafe) static var folder = URL.homeDirectory.appending(path: "Freeport")
     var rows: [Row]
     var pairRequest: PairRequest?
     var pinShown: PINShown?
