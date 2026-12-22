@@ -37,6 +37,17 @@ public enum ReceivedFolder {
     /// It stays for everyone who used the app under its former name.
     public static let former = URL.homeDirectory.appending(path: "Catapult")
 
+    /// The folder as people read it: "~/Freeport" in the home folder, the whole path elsewhere.
+    public static func shown(_ folder: URL, home: URL = .homeDirectory) -> String {
+        func plain(_ url: URL) -> String {
+            let path = url.standardizedFileURL.path(percentEncoded: false)
+            return path.count > 1 && path.hasSuffix("/") ? String(path.dropLast()) : path
+        }
+        let path = plain(folder), base = plain(home)
+        guard base != "/", path == base || path.hasPrefix(base + "/") else { return path }
+        return "~" + path.dropFirst(base.count)
+    }
+
     /// Makes it if it is not there. It may be on a disk that is not connected now.
     public static func make(_ folder: URL) throws {
         var isFolder: ObjCBool = false

@@ -105,7 +105,7 @@ struct PanelView: View {
             FooterButton(icon: .folder) { model.openFolder() }
                 .onHover { hover(.folder, $0) }
                 .contextMenu { Button("Change Folder…") { model.changeFolder() } }
-                .accessibilityLabel("Open received files")
+                .accessibilityLabel(openFolder)
                 .accessibilityAction(named: "Change Folder") { model.changeFolder() }
             FooterButton(icon: model.shortcut == nil && !model.isRecording ? .keysOff : .keys, isOn: model.isRecording) { model.isRecording.toggle() }
                 .onHover { hover(.shortcut, $0) }
@@ -147,10 +147,13 @@ struct PanelView: View {
         }
     }
 
+    /// Where files really land, so it is right after the folder is changed.
+    private var openFolder: String { "Open \(ReceivedFolder.shown(AppModel.folder))" }
+
     private var tipText: String? {
         if model.isRecording { return "Press new keys · ⌫ turns off" }
         return switch hovered {
-        case .folder: "Received files"
+        case .folder: openFolder
         case .shortcut: model.shortcut.map { "Open with \($0.text)" } ?? "Shortcut off"
         case .launch: "Auto-launch \(model.autoLaunch ? "on" : "off")"
         case .update where model.autoUpdate && model.updateNote != nil: model.updateNote
