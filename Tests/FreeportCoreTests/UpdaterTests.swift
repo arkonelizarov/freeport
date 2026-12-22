@@ -64,7 +64,7 @@ private func lock(_ name: String, in zip: Data) throws -> Data {
         folder = files.temporaryDirectory.appending(path: "catapult-updater-" + UUID().uuidString)
         installed = folder.appending(path: "Applications/Freeport.app")
         try files.createDirectory(at: folder.appending(path: "downloads"), withIntermediateDirectories: true)
-        try makeApp(installed, version: "0.1.0")
+        try makeApp(installed, version: "0.1.0", build: "1")
     }
     deinit {
         // macOS remembers an app that was put in place of another one. If it knows none here, this fails, which is fine.
@@ -80,22 +80,23 @@ private func lock(_ name: String, in zip: Data) throws -> Data {
         try files.contentsOfDirectory(atPath: folder.appending(path: "downloads").path)
     }
 
-    private func makeApp(_ app: URL, version: String, identifier: String = "com.example.catapult") throws {
+    private func makeApp(_ app: URL, version: String, build: String? = "2", identifier: String = "com.example.catapult") throws {
         try? files.removeItem(at: app)
         let contents = app.appending(path: "Contents")
         try files.createDirectory(at: contents.appending(path: "MacOS"), withIntermediateDirectories: true)
         try files.copyItem(at: URL(filePath: "/usr/bin/true"), to: contents.appending(path: "MacOS/Example"))
-        let info = ["CFBundleIdentifier": identifier, "CFBundleShortVersionString": version, "CFBundleExecutable": "Example", "CFBundlePackageType": "APPL"]
+        var info = ["CFBundleIdentifier": identifier, "CFBundleShortVersionString": version, "CFBundleExecutable": "Example", "CFBundlePackageType": "APPL"]
+        info["CFBundleVersion"] = build
         try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0).write(to: contents.appending(path: "Info.plist"))
         try run("/usr/bin/codesign", "--force", "--sign", "-", app.path)
     }
 
     /// `change` gets the app before it is packed.
-    private func makeZip(version: String = "0.2.0", identifier: String = "com.example.catapult", hidden: String? = nil, change: (URL) throws -> Void = { _ in }) throws -> Data {
+    private func makeZip(version: String = "0.2.0", build: String? = "2", identifier: String = "com.example.catapult", hidden: String? = nil, change: (URL) throws -> Void = { _ in }) throws -> Data {
         let source = folder.appending(path: "new"), zip = folder.appending(path: "new.zip")
         try? files.removeItem(at: source)
         let app = source.appending(path: "Freeport.app")
-        try makeApp(app, version: version, identifier: identifier)
+        try makeApp(app, version: version, build: build, identifier: identifier)
         try change(app)
         try run("/usr/bin/ditto", "-c", "-k", "--norsrc", "--noextattr", source.path, zip.path)
         if let hidden {
@@ -113,7 +114,7 @@ private func lock(_ name: String, in zip: Data) throws -> Data {
     private func updater(team: String = "ABCDE12345", requirement: String = accepted, reopen: ((URL) throws -> Void)? = nil) -> Updater {
         let network = Updater.network
         network.protocolClasses = [FakeGitHub.self]
-        let updater = Updater(name: "Freeport", repository: "example/example", team: team, current: Version("0.1.0")!, installed: installed, temporary: folder.appending(path: "downloads"), requirement: requirement,
+        let updater = Updater(name: "Freeport", repository: "example/example", team: team, current: Version("0.1.0")!, build: 1, installed: installed, temporary: folder.appending(path: "downloads"), requirement: requirement,
                               network: network, reopen: reopen ?? { [unowned self] in opened.append($0) }, quit: { [unowned self] in
                                   quits += 1
                                   leftAtQuit = try? downloads()
@@ -163,9 +164,25 @@ private func lock(_ name: String, in zip: Data) throws -> Data {
         for version in ["0.1.0", "0.0.9"] {
             let zip = try makeZip(version: version)
             FakeGitHub.answers = release(zip, version: version)
-            #expect(await notes(updater()) == ["Checking…", "Up to date · 0.1.0"])
+            #expect(await notes(updater()) == ["Checking…", "Up to date · 0.1.0 (1)"])
             try expectUntouched("\(version)")
         }
+    }
+
+    /// Someone put a newer build in place by hand: the release has a larger version but no larger build number.
+    @Test func needsALargerBuildNumberThanTheCopyOnTheDisk() async throws {
+        try makeApp(installed, version: "0.1.0", build: "5")
+        FakeGitHub.answers = release(try makeZip(build: "3"))
+        #expect(await notes(updater()) == ["Checking…", "Updating to 0.2.0…", "Could not update"])
+        #expect(Release.build(of: installed) == 5)
+        FakeGitHub.answers = release(try makeZip(build: "6"))
+        #expect(await notes(updater()) == ["Checking…", "Updating to 0.2.0…"])
+        #expect(Release.version(of: installed) == Version("0.2.0") && Release.build(of: installed) == 6)
+    }
+
+    @Test func readsOnlyPlainBuildNumbers() {
+        #expect(Release.build("12") == 12 && Release.build("1") == 1)
+        for text in ["", "0", "-1", "1.0", " 12", "12a", "١٢", "99999999999"] { #expect(Release.build(text) == nil, "\(text)") }
     }
 
     /// Someone put a newer copy in place by hand while the old one runs on.
@@ -173,7 +190,7 @@ private func lock(_ name: String, in zip: Data) throws -> Data {
         try makeApp(installed, version: "0.2.0")
         FakeGitHub.asked = []
         FakeGitHub.answers = [FakeGitHub.latest: .release("0.2.0")]
-        #expect(await notes(updater()) == ["Checking…", "Up to date · 0.2.0"])
+        #expect(await notes(updater()) == ["Checking…", "Up to date · 0.2.0 (2)"])
         #expect(FakeGitHub.asked == [FakeGitHub.latest])
     }
 
@@ -203,6 +220,10 @@ private func lock(_ name: String, in zip: Data) throws -> Data {
             ("another version inside", other(try makeZip(version: "0.3.0")), true),
             ("an older version inside", other(try makeZip(version: "0.0.9")), true),
             ("another identifier", other(try makeZip(identifier: "com.example.other")), true),
+            ("the same build number", other(try makeZip(build: "1")), true),
+            ("a smaller build number", other(try makeZip(build: "0")), true),
+            ("no build number", other(try makeZip(build: nil)), true),
+            ("a build number that is not plain digits", other(try makeZip(build: "2.0")), true),
             ("changed after it was signed", other(try makeZip { try Data("x".utf8).write(to: $0.appending(path: "Contents/more")) }), true),
             ("something next to the app", other(try makeZip { try Data().write(to: $0.deletingLastPathComponent().appending(path: "more")) }), true),
             ("something hidden next to the app", other(try makeZip(hidden: "._more")), true),

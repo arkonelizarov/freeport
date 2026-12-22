@@ -98,14 +98,18 @@ struct PanelView: View {
         return model.isNetworkDenied ? "No access to the network" : "Looking for Macs…"
     }
 
-    private var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "" }
+    /// As Apple writes it: the version, and in brackets the build number, which counts every release.
+    private var version: String {
+        let info = Bundle.main.infoDictionary ?? [:]
+        return "\(info["CFBundleShortVersionString"] as? String ?? "") (\(info["CFBundleVersion"] as? String ?? ""))"
+    }
 
     private var footer: some View {
         HStack(spacing: 6) {
             FooterButton(icon: .folder) { model.openFolder() }
                 .onHover { hover(.folder, $0) }
                 .contextMenu { Button("Change Folder…") { model.changeFolder() } }
-                .accessibilityLabel("Open received files")
+                .accessibilityLabel(openFolder)
                 .accessibilityAction(named: "Change Folder") { model.changeFolder() }
             FooterButton(icon: model.shortcut == nil && !model.isRecording ? .keysOff : .keys, isOn: model.isRecording) { model.isRecording.toggle() }
                 .onHover { hover(.shortcut, $0) }
@@ -136,6 +140,9 @@ struct PanelView: View {
                 .font(.caption)
                 // A long one takes two lines, so that it never covers the icons.
                 .multilineTextAlignment(.center)
+                // A long path keeps one line and loses its middle, so its start and the folder's name stay.
+                .lineLimit(isFolderTip ? 1 : nil)
+                .truncationMode(.middle)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
@@ -147,10 +154,15 @@ struct PanelView: View {
         }
     }
 
+    /// Where files really land, so it is right after the folder is changed.
+    private var openFolder: String { "Open \(ReceivedFolder.shown(AppModel.folder))" }
+
+    private var isFolderTip: Bool { hovered == .folder && !model.isRecording }
+
     private var tipText: String? {
         if model.isRecording { return "Press new keys · ⌫ turns off" }
         return switch hovered {
-        case .folder: "Received files"
+        case .folder: openFolder
         case .shortcut: model.shortcut.map { "Open with \($0.text)" } ?? "Shortcut off"
         case .launch: "Auto-launch \(model.autoLaunch ? "on" : "off")"
         case .update where model.autoUpdate && model.updateNote != nil: model.updateNote

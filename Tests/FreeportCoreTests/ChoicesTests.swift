@@ -180,4 +180,15 @@ private final class FakeLogin: LoginItem {
             }
         }
     }
+
+    @Test func showsTheFolderAsPeopleReadIt() {
+        let home = URL(filePath: "/Users/someone", directoryHint: .isDirectory)
+        #expect(ReceivedFolder.shown(home.appending(path: "Freeport"), home: home) == "~/Freeport")
+        #expect(ReceivedFolder.shown(home.appending(path: "Catapult"), home: home) == "~/Catapult")
+        #expect(ReceivedFolder.shown(URL(filePath: "/Users/someone/Desktop/In box/"), home: home) == "~/Desktop/In box")
+        #expect(ReceivedFolder.shown(home, home: home) == "~")
+        #expect(ReceivedFolder.shown(URL(filePath: "/Users/someone2/Freeport"), home: home) == "/Users/someone2/Freeport")
+        #expect(ReceivedFolder.shown(URL(filePath: "/Volumes/Disk/Freeport"), home: home) == "/Volumes/Disk/Freeport")
+        #expect(ReceivedFolder.shown(ReceivedFolder.standard) == "~/Freeport")
+    }
 }

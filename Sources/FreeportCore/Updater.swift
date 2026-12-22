@@ -8,10 +8,11 @@ public final class Updater {
     private nonisolated let name: String
     private let repository: String
     private let team: String
-    private let launched: Version
+    private let launched: Version, launchedBuild: Int
     private let installed: URL
     /// Someone may have replaced the app by hand while this copy runs on, so the disk is asked.
     private var current: Version { Release.version(of: installed) ?? launched }
+    private var currentBuild: Int { Release.build(of: installed) ?? launchedBuild }
     /// Holds a download until it is installed.
     private let temporary: URL
     private nonisolated let requirement: String
@@ -41,15 +42,16 @@ public final class Updater {
     /// `app` is the running copy. `quit` ends it.
     public convenience init(app: Bundle, repository: String, team: String, quit: @escaping () -> Void) {
         let version = app.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
-        self.init(name: Program.name, repository: repository, team: team, current: Version(version) ?? Version("0.0.0")!, installed: app.bundleURL,
+        let build = (app.object(forInfoDictionaryKey: "CFBundleVersion") as? String).flatMap(Release.build) ?? 0
+        self.init(name: Program.name, repository: repository, team: team, current: Version(version) ?? Version("0.0.0")!, build: build, installed: app.bundleURL,
                   requirement: Signature.requirement(identifier: app.bundleIdentifier ?? "", team: team), network: Self.network,
                   reopen: { try Reopen.start($0, named: Program.name, argument: Self.quietly) }, quit: quit)
     }
 
-    init(name: String, repository: String, team: String, current: Version, installed: URL, temporary: URL = FileManager.default.temporaryDirectory,
+    init(name: String, repository: String, team: String, current: Version, build: Int, installed: URL, temporary: URL = FileManager.default.temporaryDirectory,
          requirement: String, network: URLSessionConfiguration, reopen: @escaping (URL) throws -> Void, quit: @escaping () -> Void) {
         self.name = name
-        (self.repository, self.team, self.launched, self.installed) = (repository, team, current, installed)
+        (self.repository, self.team, self.launched, self.launchedBuild, self.installed) = (repository, team, current, build, installed)
         (self.temporary, self.requirement, self.reopen, self.quit) = (temporary, requirement, reopen, quit)
         session = URLSession(configuration: network)
     }
@@ -92,14 +94,14 @@ public final class Updater {
                     return
                 }
                 onNote("Updating to \(release.version)…")
-                let app = try await download(release, to: folder)
-                try await verify(app, version: release.version)
+                let app = try await download(release, to: folder), build = currentBuild
+                try await verify(app, version: release.version, above: build)
                 try await Update.whenUnused(isEnabled: isEnabled, canRestart: canRestart,
-                                            check: { try await verify(app, version: release.version) }, install: { try install(app, from: folder) })
+                                            check: { try await verify(app, version: release.version, above: build) }, install: { try install(app, from: folder) })
                 onNote(nil)
                 return
             }
-            onNote("Up to date · \(current)")
+            onNote("Up to date · \(current) (\(currentBuild))")
         } catch {
             // Tried again at the next check; nothing the user must do.
             NSLog("Freeport update failed: %@", error.localizedDescription)
@@ -144,10 +146,12 @@ public final class Updater {
         return try await Unpack.app(named: name + ".app", onlyOneIn: file, to: folder)
     }
 
-    /// The right signature, and the version the release promised.
-    nonisolated private func verify(_ app: URL, version: Version) async throws {
+    /// The right signature, the version the release promised, and a larger build number than the installed one. So an old
+    /// build cannot pass for a new one.
+    nonisolated private func verify(_ app: URL, version: Version, above build: Int) async throws {
         try Signature.check(app, requirement: requirement)
         guard Release.version(of: app) == version else { throw FreeportError.file("The download is not the expected version.") }
+        guard let new = Release.build(of: app), new > build else { throw FreeportError.file("The download has no larger build number.") }
     }
 
     /// Swaps the app in one step, and opens the new copy quietly once this one is gone. If the swap fails, the old
