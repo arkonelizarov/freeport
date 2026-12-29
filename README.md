@@ -34,7 +34,7 @@ To choose other keys, click the keyboard icon. Files arrive in the Freeport fold
 
 To unpair a Mac, click **⋯** and choose it under **Unpair**. It does not have to be around. You can also right-click it.
 
-To remove Freeport, turn off Auto-launch, quit, and move it to the Trash. Your received files stay, and so do the list of paired Macs in `~/Library/Application Support/co.superdone.freeport`, your settings in `~/Library/Preferences/co.superdone.freeport.plist` and the key, which is called `co.superdone.freeport` in Keychain Access. Time Machine backs all of these up, like other files.
+To remove Freeport, turn off Auto-launch, quit, and move it to the Trash. Your settings, paired Macs and key stay, so a new copy goes on where the old one stopped, with the same folder for received files. To remove those too, see [Remove everything](#remove-everything).
 
 ## Use with Claude
 
@@ -55,6 +55,40 @@ Claude sends only to Macs you have already paired. The names of your Macs and of
 While Claude access is on, Freeport keeps the names of the last 100 transfers from the past 30 days, so Claude can tell you what arrived. To erase them, click **⋯** and choose **Clear History**, or turn the robot off.
 
 Step-by-step help: [superdone.co/freeport#claude](https://superdone.co/freeport#claude).
+
+## Remove everything
+
+This erases your settings, the list of paired Macs, the history of transfers and the key. It cannot be undone: a new copy starts afresh, and you pair your Macs again. Your received files stay.
+
+1. In the Freeport window, turn off Auto-launch.
+2. In Terminal, quit Freeport, also where Claude uses it, and remove the app:
+
+```bash
+pkill -f 'Freeport.app/Contents/MacOS/Freeport'
+rm -rf /Applications/Freeport.app
+```
+
+3. Remove what it kept. `co.superdone.catapult` is from the time when Freeport was called Catapult:
+
+```bash
+rm -rf ~/Library/Application\ Support/co.superdone.freeport
+for name in co.superdone.freeport co.superdone.catapult; do
+  defaults delete $name 2>/dev/null
+  rm -f ~/Library/Preferences/$name.plist
+  rm -rf "$(getconf DARWIN_USER_CACHE_DIR)$name"
+  while security delete-generic-password -s $name >/dev/null 2>&1; do :; done
+done
+```
+
+4. If you connected Claude Code, disconnect it:
+
+```bash
+claude mcp remove --scope user freeport
+```
+
+5. On your other Macs, click **⋯** and choose this Mac under **Unpair**.
+
+Time Machine backs up the settings, the list, the history and the key like other files, so older copies may remain there.
 
 ## Questions
 
