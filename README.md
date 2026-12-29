@@ -72,11 +72,11 @@ rm -rf /Applications/Freeport.app
 
 ```bash
 for name in co.superdone.freeport co.superdone.catapult com.arkonelizarov.catapult; do
-  rm -rf ~/Library/Application\ Support/$name
-  defaults delete $name 2>/dev/null
-  rm -f ~/Library/Preferences/$name.plist
-  rm -rf "$(getconf DARWIN_USER_CACHE_DIR)$name"
-  while security delete-generic-password -s $name >/dev/null 2>&1; do :; done
+  rm -rf ~/Library/Application\ Support/"${name:?}"
+  defaults delete "${name:?}" 2>/dev/null
+  rm -f ~/Library/Preferences/"${name:?}".plist
+  rm -rf "$(getconf DARWIN_USER_CACHE_DIR)${name:?}"
+  while security delete-generic-password -s "${name:?}" >/dev/null 2>&1; do :; done
 done
 rm -f ~/Library/Application\ Support/Catapult/paired.json
 rmdir ~/Library/Application\ Support/Catapult 2>/dev/null
