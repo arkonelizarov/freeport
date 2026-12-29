@@ -546,6 +546,38 @@ extension Outbox {
         #expect(!result.isError && result.content["state"]?.string == "sending")
     }
 
+    /// Claude hears "sending" while the app still reads the copies: they must all still be there.
+    @Test func theCopiesStayWhileTheAppSends() async throws {
+        let first = root.appending(path: "a.txt"), second = root.appending(path: "b.txt")
+        try Data("first".utf8).write(to: first)
+        try Data("second".utf8).write(to: second)
+        nonisolated(unsafe) var held: RequestDesk.Taken?
+        let data = data
+        _ = RequestDesk(dataFolder: data)
+        let app = Task.detached {
+            guard let desk = RequestDesk(dataFolder: data) else { return }
+            while !Task.isCancelled {
+                while let taken = desk.next() {
+                    if taken.request.kind == .send { held = taken } else { desk.answer(taken, ClaudeAnswer(.done)) }
+                }
+                if let held { desk.answer(held, ClaudeAnswer(.sending)) }
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+        }
+        var client = client()
+        client.sendLimit = .seconds(1)
+        let outcome = await client.send([first.path, second.path], to: "Studio", isStopped: { false })
+        app.cancel()
+        guard case .answer(let answer) = outcome else { return #expect(Bool(false), "\(outcome)") }
+        #expect(answer.state == .sending)
+        let taken = try #require(held)
+        let outbox = try taken.outbox()
+        #expect(outbox.summary.files == 2)
+        try outbox.readFirstFile()
+        let items = data.appending(path: "Outgoing.noindex/\(taken.id).taken/items")
+        #expect(try FileManager.default.contentsOfDirectory(atPath: items.path).sorted() == ["a.txt", "b.txt"])
+    }
+
     @Test func anAppThatStopsWhileSendingIsNoticed() async throws {
         let file = root.appending(path: "Big.bin")
         try Data("x".utf8).write(to: file)

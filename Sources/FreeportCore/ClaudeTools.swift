@@ -63,12 +63,16 @@ public struct RequestClient {
         guard world.isAppOpen() else { return .problem(Self.openFirst) }
         let draft: RequestDraft
         do { draft = try RequestDraft(dataFolder: world.dataFolder) } catch { return .problem(text(for: error)) }
-        defer { draft.remove() }
+        // Once handed over, the request is the app's: while it sends, the copies must stay. Only what never reached it is
+        // removed here, and the rest once its last answer has been read. Whatever else is left the app cleans up.
+        var isHandedOver = false
+        defer { if !isHandedOver { draft.remove() } }
         do {
             try fill(draft)
             var request = request
             request.created = Int64(world.now().timeIntervalSince1970 * 1000)
             try draft.submit(request)
+            isHandedOver = true
         } catch { return .problem(isStopped() ? "The request was taken back. Nothing was sent." : text(for: error)) }
 
         let clock = ContinuousClock(), start = clock.now
@@ -86,7 +90,10 @@ public struct RequestClient {
         var last = draft.answer
         while clock.now - start < limit + takeLimit {
             if let answer = draft.answer { last = answer }
-            if let last, last.isFinal { return .answer(last) }
+            if let last, last.isFinal {
+                draft.remove()
+                return .answer(last)
+            }
             if let last, world.now().timeIntervalSince1970 - Double(last.updated) / 1000 > silence {
                 let mac = request.mac ?? "the other Mac"
                 return .problem("Freeport stopped while sending. Nothing was kept on \(mac).")

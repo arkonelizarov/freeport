@@ -77,6 +77,8 @@ final class AppModel: ObservableObject {
         }
     }
     private var lastUsed = ContinuousClock.now
+    /// When Claude last asked for an update.
+    private var lastAskedUpdate: ContinuousClock.Instant?
     /// A window for choosing files or a folder is open.
     private var isChoosing = false
     /// Files are held over a Mac.
@@ -155,7 +157,9 @@ final class AppModel: ObservableObject {
         // Claude asked for an update. Without content, so nobody can make it install anything but a signed release.
         DistributedNotificationCenter.default().addObserver(forName: ClaudeMode.updateNow, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
-                guard let self, self.claude.isOn else { return }
+                // GitHub is asked at most once a minute, however often this comes.
+                guard let self, self.claude.isOn, self.lastAskedUpdate.map({ .now - $0 >= .seconds(60) }) ?? true else { return }
+                self.lastAskedUpdate = .now
                 Task { await self.updater.check(evenIfOff: true) }
             }
         }

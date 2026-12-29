@@ -31,6 +31,9 @@ final class ClaudeDesk {
     private var started: [UUID: (title: String, files: Int, bytes: Int64)] = [:]
     private var token: Int32 = NOTIFY_TOKEN_INVALID
     private var timer: Timer?
+    /// While Claude's files are on their way, the answer is written every 2 seconds even when nothing moves, such as
+    /// while the other Mac is still being reached. A longer silence tells Freeport --mcp that the app has stopped.
+    private var beat: Timer?
 
     init(dataFolder: URL) {
         desk = RequestDesk(dataFolder: dataFolder)
@@ -48,6 +51,18 @@ final class ClaudeDesk {
         } else { desk.clean(everything: true) }
         if token == NOTIFY_TOKEN_INVALID {
             notify_register_dispatch(ClaudeRequests.requestNote, &token, .main) { [weak self] _ in MainActor.assumeIsolated { self?.process() } }
+        }
+        // Also after access is turned off, until what was on its way has stopped.
+        if beat == nil {
+            let beat = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    guard let self, let current = self.current else { return }
+                    self.update(current.answer, now: false)
+                }
+            }
+            beat.tolerance = 0.3
+            RunLoop.main.add(beat, forMode: .common)
+            self.beat = beat
         }
         accessChanged()
     }

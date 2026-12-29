@@ -7,6 +7,8 @@ struct PanelView: View {
     @ObservedObject var model: AppModel
     /// The footer icon under the pointer.
     @State var hovered: FooterItem?
+    /// After a click on the robot, until the pointer leaves it.
+    @State private var isClaudeTipHidden = false
     @State var isPointerInside = false
     @FocusState private var isMoreChosen: Bool
 
@@ -121,8 +123,15 @@ struct PanelView: View {
                 .accessibilityLabel("Keyboard shortcut")
                 .accessibilityValue(model.shortcut?.text ?? "Off")
             Spacer().overlay(alignment: [.folder, .shortcut].contains(hovered) || model.isRecording ? .leading : .trailing) { tip }
-            FooterButton(icon: model.claudeAccess ? .claudeOn : .claudeOff, isOn: model.claudeAccess) { model.claudeAccess.toggle() }
-                .onHover { hover(.claude, $0) }
+            FooterButton(icon: model.claudeAccess ? .claudeOn : .claudeOff, isOn: model.claudeAccess) {
+                model.claudeAccess.toggle()
+                // Otherwise its tip would cover the strip that now shows how to connect Claude.
+                (hovered, isClaudeTipHidden) = (nil, true)
+            }
+                .onHover { inside in
+                    if !inside { isClaudeTipHidden = false }
+                    if !isClaudeTipHidden { hover(.claude, inside) }
+                }
                 .accessibilityLabel("Claude access")
                 .accessibilityValue(model.claudeAccess ? "On" : "Off")
                 .accessibilityHint("Lets Claude send files to your paired Macs and see your transfers")
