@@ -25,6 +25,10 @@ struct PINAsked: Equatable { let id = UUID(); let name: String; let isRetry: Boo
     var updateNote: String?
     @Published var autoLaunch = true
     @Published var autoUpdate = true
+    @Published var claudeAccess = false
+    var offersClaudeHelp = false
+    func openClaudeHelp() {}
+    func clearHistory() {}
 
     init(_ rows: [Row], pinShown: PINShown? = nil, pinAsked: PINAsked? = nil, pairRequest: PairRequest? = nil,
          isNetworkDenied: Bool = false, message: String? = nil) {

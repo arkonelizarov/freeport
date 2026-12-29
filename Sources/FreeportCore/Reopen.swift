@@ -10,7 +10,13 @@ enum Reopen {
         try shell.run()
     }
 
-    private static func running(_ name: String) -> String { "/usr/bin/pgrep -U \"$(/usr/bin/id -u)\" -x \(name)" }
+    private static func running(_ name: String) -> String { isRunning(named: name) }
+
+    /// Looks for this person's app itself. The program that Claude starts with `--mcp` has the same name, may outlive an
+    /// update, and is not the app.
+    static func isRunning(named name: String, list: String = "/bin/ps -ww -U \"$(/usr/bin/id -u)\" -o ucomm=,args=") -> String {
+        "\(list) | /usr/bin/awk '$1 == \"\(name)\" && !/ --mcp *$/ { found = 1 } END { exit !found }'"
+    }
 
     /// Run by `/bin/sh` with the app, the process that is ending and an argument for the new copy.
     ///

@@ -19,6 +19,8 @@ public final class Updater {
     private nonisolated let session: URLSession
     private let reopen: (URL) throws -> Void
     private let quit: () -> Void
+    /// Shared by the open app and Freeport --mcp, so that only one of them swaps the app at a time.
+    private let lock: URL
     /// Nothing is kept between requests: no cookies and no cache.
     static var network: URLSessionConfiguration {
         let settings = URLSessionConfiguration.ephemeral
@@ -45,11 +47,14 @@ public final class Updater {
         let build = (app.object(forInfoDictionaryKey: "CFBundleVersion") as? String).flatMap(Release.build) ?? 0
         self.init(name: Program.name, repository: repository, team: team, current: Version(version) ?? Version("0.0.0")!, build: build, installed: app.bundleURL,
                   requirement: Signature.requirement(identifier: app.bundleIdentifier ?? "", team: team), network: Self.network,
-                  reopen: { try Reopen.start($0, named: Program.name, argument: Self.quietly) }, quit: quit)
+                  reopen: { try Reopen.start($0, named: Program.name, argument: Self.quietly) }, quit: quit,
+                  lock: URL.applicationSupportDirectory.appending(path: app.bundleIdentifier ?? Program.identifier).appending(path: "update.lock"))
     }
 
     init(name: String, repository: String, team: String, current: Version, build: Int, installed: URL, temporary: URL = FileManager.default.temporaryDirectory,
-         requirement: String, network: URLSessionConfiguration, reopen: @escaping (URL) throws -> Void, quit: @escaping () -> Void) {
+         requirement: String, network: URLSessionConfiguration, reopen: @escaping (URL) throws -> Void, quit: @escaping () -> Void,
+         lock: URL = FileManager.default.temporaryDirectory.appending(path: "freeport-update-\(UUID().uuidString).lock")) {
+        self.lock = lock
         self.name = name
         (self.repository, self.team, self.launched, self.launchedBuild, self.installed) = (repository, team, current, build, installed)
         (self.temporary, self.requirement, self.reopen, self.quit) = (temporary, requirement, reopen, quit)
@@ -75,8 +80,11 @@ public final class Updater {
         self.canRestart = canRestart
     }
 
-    /// Looks for a newer release right now and installs it.
-    public func check() async {
+    /// Looks for a newer release right now and installs it. `evenIfOff` is for Claude's request: then Auto-update does not
+    /// have to be on.
+    public func check(evenIfOff: Bool = false) async {
+        let saved = self.isEnabled
+        let isEnabled: @MainActor () -> Bool = { evenIfOff || saved() }
         guard !repository.isEmpty, !team.isEmpty, isEnabled(), !isRunning else { return }
         isRunning = true
         defer { isRunning = false }
@@ -113,6 +121,54 @@ public final class Updater {
             if !Task.isCancelled { self?.onNote(nil) }
         }
     }
+
+    // MARK: - For Claude
+
+    public var isSet: Bool { !repository.isEmpty && !team.isEmpty }
+    /// "1.1.0 (13)", as on the disk now.
+    public var installedShown: String { "\(current) (\(currentBuild))" }
+    public var installedVersion: String { current.description }
+    public var canReplace: Bool { FileManager.default.isWritableFile(atPath: installed.deletingLastPathComponent().path) }
+
+    /// The newest release's version, and whether it is newer than the copy on the disk.
+    public func latest() async throws -> (version: String, isNewer: Bool) {
+        let release = try await latestRelease()
+        return (release.version.description, current < release.version)
+    }
+
+    /// Installs the newest release now, while the app is closed: Freeport --mcp does it. The app is replaced, not opened.
+    /// `mayReplace` is asked right before the swap and stops it by throwing.
+    public func installClosed(mayReplace: @MainActor () throws -> Void) async throws {
+        guard isSet, !isRunning else { throw FreeportError.file("An update is under way already.") }
+        isRunning = true
+        defer { isRunning = false }
+        let folder = temporary.appending(path: "Freeport-update-" + UUID().uuidString)
+        defer { Unpack.remove(folder) }
+        let release = try await latestRelease()
+        guard current < release.version else { return }
+        let app = try await download(release, to: folder), build = currentBuild
+        try await verify(app, version: release.version, above: build)
+        // Checked again right before the swap, as the app does.
+        try await verify(app, version: release.version, above: build)
+        try replace(with: app) {
+            // Under the lock: much may have changed while it was waited for.
+            try mayReplace()
+            guard let new = Release.build(of: app), new > currentBuild else { throw FreeportError.file("The installed copy is not older any more.") }
+        }
+    }
+
+    /// Swaps the app in one step, under the update lock. `check` runs under the lock right before, and stops it by throwing.
+    private func replace(with app: URL, check: () throws -> Void) throws {
+        try? FileManager.default.createDirectory(at: lock.deletingLastPathComponent(), withIntermediateDirectories: true,
+                                                 attributes: [.posixPermissions: 0o700])
+        guard let held = FileLock(lock, waiting: .seconds(30)) else { throw FreeportError.file("Another update is being installed.") }
+        defer { withExtendedLifetime(held) {} }
+        try check()
+        _ = try FileManager.default.replaceItemAt(installed, withItemAt: app)
+    }
+
+    /// The installed app is the one it claims to be: signed by the same team.
+    public var isInstalledSigned: Bool { (try? Signature.check(installed, requirement: requirement)) != nil }
 
     private func latestRelease() async throws -> Release {
         var request = URLRequest(url: try Release.latest(of: repository))
@@ -157,7 +213,10 @@ public final class Updater {
     /// Swaps the app in one step, and opens the new copy quietly once this one is gone. If the swap fails, the old
     /// copy stays as it was.
     private func install(_ app: URL, from folder: URL) throws {
-        _ = try FileManager.default.replaceItemAt(installed, withItemAt: app)
+        try replace(with: app) {
+            // Claude's program may have installed it meanwhile.
+            guard let new = Release.build(of: app), new > currentBuild else { throw FreeportError.file("The installed copy is not older any more.") }
+        }
         try reopen(installed)
         // Quitting skips the usual cleanup.
         Unpack.remove(folder)

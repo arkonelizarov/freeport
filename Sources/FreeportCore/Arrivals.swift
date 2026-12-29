@@ -2,7 +2,7 @@ import Foundation
 
 /// Takes one delivery. Everything is written to a hidden folder first and appears in the real one only when it is
 /// complete, so there are never half files. Nothing that is already there is replaced.
-struct Inbox: Sendable {
+struct Arrivals: Sendable {
     /// The former name, so that what an old version left there is also removed.
     static let prefix = ".catapult-"
 

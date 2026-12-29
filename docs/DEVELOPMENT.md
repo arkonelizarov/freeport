@@ -28,13 +28,13 @@ flowchart LR
         Model --> Node["Node<br>finds, sends, receives"]
         Model --> Updater["Updater"]
         Node --> Store["DeviceStore, MacKey"]
-        Node --> Inbox["Inbox"]
+        Node --> Arrivals["Arrivals"]
         Node --> Outbox["Outbox"]
     end
     Other["Another Mac"] <-->|"encrypted, local network"| Node
     GitHub["GitHub releases"] -->|HTTPS| Updater
     Store --- Disk[("Keychain, paired.json")]
-    Inbox --> Folder[("Folder for received files")]
+    Arrivals --> Folder[("Folder for received files")]
 ```
 
 **Parts.** `Sources/Freeport` is the app: the window, the menu bar icon, the shortcut and the login item. `Sources/FreeportCore` is everything that can be tested without it: the protocol, pairing, transfers, stored data, updates, and when Auto-launch is turned on, and the change of the name. The app knows the core; the core knows nothing of the app.
@@ -52,7 +52,7 @@ flowchart LR
 | A list that could not be read, set aside | `paired.json.damaged` next to it, replaced by the next one | `DeviceStore` |
 | Choices: Auto-update, shortcut, folder | `UserDefaults` | `Choices` |
 | What has been done once: `started`, `tookOver`, `closedFolder`. What the window still has to say: `notice`. Which Mac the key was made for: `mac`, `mayHaveTwin` | `UserDefaults` | `AutoLaunch`, `FormerName`, `ReceivedFolder`, `AppModel`, `MacKey` |
-| Received files | `~/Freeport`, or `~/Catapult` for those who had it, or the chosen folder; at first in a hidden `.catapult-…` folder there | `Inbox` |
+| Received files | `~/Freeport`, or `~/Catapult` for those who had it, or the chosen folder; at first in a hidden `.catapult-…` folder there | `Arrivals` |
 | A downloaded update | The temporary folder, until it is installed | `Updater` |
 
 The key, the list and the choices stay until the user removes them, also when Freeport is removed. A Mac leaves the list when it is unpaired.
@@ -65,7 +65,7 @@ The key, the list and the choices stay until the user removes them, also when Fr
 | --- | --- |
 | Anyone on the network, before they show who they are | `Handshake`, `Wire`; `Node` limits how many connections wait |
 | Someone who wants to pair | The person at this Mac, then `PINExchange`; `Node` limits the tries |
-| A paired Mac: sizes, paths, links, names, reasons | `Inbox`, `Entry`, `Handshake.shown` |
+| A paired Mac: sizes, paths, links, names, reasons | `Arrivals`, `Entry`, `Handshake.shown` |
 | GitHub's answer | `Release`: the version, and how large the download may be; `Redirects`: only HTTPS. The address of the download is not taken from it |
 | The downloaded archive, before its signature can be checked | `Unpack`: size, time, and nothing but the app in it. Also for the Freeport.zip inside Catapult |
 | The downloaded app | `Signature`: team, notarization and identifier; `Updater`: version |
@@ -78,7 +78,9 @@ The key, the list and the choices stay until the user removes them, also when Fr
 - *No App Sandbox.* Freeport replaces itself when it updates, which a sandboxed app may not do.
 - *No libraries:* only what comes with macOS.
 
-**Not covered by tests.** `AppModel`, the window, the menu bar icon and the shortcut need a running app; what they decide is in the core where possible. `MacKey` is tested up to the Keychain, because a test must not touch the user's. Finding Macs needs a real network, so the tests connect directly on localhost. The change of the name is tested with stand-ins for the Keychain, the login item and the opened app, also cut off after every step; `KeychainHandover` itself needs two signed apps.
+**Claude access.** `ClaudeAccess` keeps the switch: a random secret in the Keychain and, in the settings, a code made from it with this Mac's key. `ClaudeRequests` is the folder `Outgoing.noindex` through which Freeport --mcp asks the open app: `RequestDraft` writes a request and copies the files with `Tree.Copier`, `RequestDesk` in the app takes it, opens everything without following links and answers. `ClaudeDesk` in the app does the request, and `TransferHistory` keeps the last transfers while access is on. The JSON-RPC part of `--mcp` comes with the common parser of the Superdone apps. `RequestClient` is what Freeport --mcp does with that folder, `ClaudeUpdate` its update, and `FreeportTools` the five tools, which `docs/mcp-tools.json` lists (a test checks they match; `TEST_RUNNER_FREEPORT_WRITE_TOOLS=1` writes it anew). `scripts/test-mcp-process.sh` runs a stand-in of the program for real: killed, interrupted, its input closed, and three at once.
+
+**Not covered by tests.** `AppModel`, the window, the menu bar icon and the shortcut need a running app; what they decide is in the core where possible. `MacKey` and the Keychain item of `ClaudeAccess` are tested up to the Keychain, because a test must not touch the user's. `ClaudeMode` needs a signed app and is not run from a signed build on a Mac that uses Freeport. Taking back a request at the moment the app takes it, and a request folder owned by another user, are not tested. `ClaudeDesk` runs in the app; what it decides is checked through `RequestDesk` and two nodes on localhost. Finding Macs needs a real network, so the tests connect directly on localhost. The change of the name is tested with stand-ins for the Keychain, the login item and the opened app, also cut off after every step; `KeychainHandover` itself needs two signed apps.
 
 **The updater** does the same as in the other Superdone apps and shares `Unpack` with them. `Updater` and `Release` are put together differently: here the updater gets its network, temporary folder and ways to open and quit from outside, so that tests can run all of it.
 

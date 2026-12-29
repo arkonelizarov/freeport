@@ -41,7 +41,7 @@ final class Mac: @unchecked Sendable {
         store = try DeviceStore(folder: root.appending(path: "store"), key: .init())
         let folder = inboxFolder
         node = Node(store: store, name: name, inbox: {
-            var inbox = Inbox(folder: folder)
+            var inbox = Arrivals(folder: folder)
             if let freeSpace { inbox.freeSpace = { _ in freeSpace } }
             return inbox
         }, limits: limits, askPIN: { [answers] _, _ in if let askPIN { await askPIN() } else { await answers.next() } })
@@ -607,10 +607,10 @@ final class Relay: Sendable {
 
     @Test func removesWhatACrashLeft() throws {
         let b = try Mac("B")
-        for name in [Inbox.prefix + UUID().uuidString, "Trip", ".hidden"] {
+        for name in [Arrivals.prefix + UUID().uuidString, "Trip", ".hidden"] {
             try FileManager.default.createDirectory(at: b.inboxFolder.appending(path: name + "/in"), withIntermediateDirectories: true)
         }
-        Inbox.clean(b.inboxFolder)
+        Arrivals.clean(b.inboxFolder)
         #expect(b.inboxNames == [".hidden", "Trip"])
     }
 
@@ -718,7 +718,7 @@ final class Relay: Sendable {
         try await channel.send(.begin, json: Begin(title: "x", files: 0, bytes: 0))
         _ = try await channel.reply()
         let name = try #require(b.inboxNames.first)
-        #expect(name.hasPrefix(Inbox.prefix))
+        #expect(name.hasPrefix(Arrivals.prefix))
         #expect(try FileManager.default.attributesOfItem(atPath: b.inboxFolder.path + "/" + name)[.posixPermissions] as? Int == 0o700)
         wire.close()
         #expect(await b.end() == .failure(.interrupted))

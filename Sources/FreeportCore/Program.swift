@@ -11,4 +11,6 @@ public enum Program {
     public static let isFormer = Bundle.main.bundleIdentifier == formerIdentifiers[0]
     /// What people see.
     public static let name = isFormer ? "Catapult" : "Freeport"
+    /// How to connect Claude. The site keeps this address.
+    public static let claudeHelp = URL(string: "https://superdone.co/freeport#claude")!
 }

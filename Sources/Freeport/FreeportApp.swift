@@ -15,6 +15,14 @@ final class FreeportApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSDr
     private var keys: Any?
 
     static func main() {
+        // First of all: Claude's program gets no icon, no window and no other copy closed.
+        switch MCPMode.asked(CommandLine.arguments) {
+        case .yes: MCPMode.run { ClaudeMode.app() }
+        case .wrongly:
+            FileHandle.standardError.write(Data("Freeport: --mcp takes no other arguments.\n".utf8))
+            exit(64)
+        case .no: break
+        }
         // Before anything is read that another copy may still write, or taken over from one with the former name.
         OneCopy.keep(Bundle.main.bundleIdentifier ?? "", former: AppModel.formerIdentifiers)
         NSApplication.shared.delegate = shared

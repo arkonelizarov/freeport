@@ -10,7 +10,7 @@ Press ⌥⌘S, drop a file, and it is on your other Mac.
 
 ### [Download for Mac](https://github.com/arkonelizarov/freeport/releases/latest/download/Freeport.dmg)
 
-<img src="docs/screenshot.png" width="370" alt="The Freeport window: two Macs, with photos on their way to one of them">
+<img src="docs/screenshot.png" width="370" alt="The Freeport window: two Macs, with photos on their way to one of them, and the folder, keyboard shortcut, Claude access, Auto-launch, Auto-update and Quit buttons below">
 
 </div>
 
@@ -35,6 +35,24 @@ To choose other keys, click the keyboard icon. Files arrive in the Freeport fold
 To unpair a Mac, click **⋯** and choose it under **Unpair**. It does not have to be around. You can also right-click it.
 
 To remove Freeport, turn off Auto-launch, quit, and move it to the Trash. Your received files stay, and so do the list of paired Macs in `~/Library/Application Support/co.superdone.freeport`, your settings in `~/Library/Preferences/co.superdone.freeport.plist` and the key, which is called `co.superdone.freeport` in Keychain Access. Time Machine backs all of these up, like other files.
+
+## Use with Claude
+
+1. Click the robot at the bottom of the Freeport window to turn on Claude access. It is off until you do.
+2. In Terminal, run:
+
+```bash
+claude mcp add --scope user freeport -- /Applications/Freeport.app/Contents/MacOS/Freeport --mcp
+```
+
+3. With Freeport open on both Macs, ask Claude, for example:
+   - "Send the report on my Desktop to the Mac mini."
+   - "Which of my Macs are around?"
+   - "Did the photos reach the MacBook?"
+
+Claude sends only to Macs you have already paired. The names of your Macs and of the files it reads go to its AI service; the files themselves go straight from one Mac to the other. Claude can make mistakes or follow text it reads in a file name, so let Claude Code keep asking you before it sends anything.
+
+Step-by-step help: [superdone.co/freeport#claude](https://superdone.co/freeport#claude).
 
 ## Questions
 

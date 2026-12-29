@@ -13,7 +13,7 @@ extension Data {
 
 /// The newest release. Taken from GitHub's website, because its API answers only 60 questions an hour for everyone
 /// behind the same address.
-struct Release: Equatable, Sendable {
+public struct Release: Equatable, Sendable {
     let version: Version
     let zip: URL
     /// Freeport is about 1 MB, and Catapult, which has it inside, twice that. Anything far larger is neither.
@@ -50,7 +50,7 @@ struct Release: Equatable, Sendable {
     }
 
     /// The build number, which grows by one with every release and never starts again.
-    static func build(of app: URL) -> Int? {
+    public static func build(of app: URL) -> Int? {
         (info(of: app)?["CFBundleVersion"] as? String).flatMap(build)
     }
 

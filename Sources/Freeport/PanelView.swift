@@ -1,12 +1,14 @@
 import FreeportCore
 import SwiftUI
 
-enum FooterItem { case folder, shortcut, launch, update, quit }
+enum FooterItem { case folder, shortcut, claude, launch, update, quit }
 
 struct PanelView: View {
     @ObservedObject var model: AppModel
     /// The footer icon under the pointer.
     @State var hovered: FooterItem?
+    /// After a click on the robot, until the pointer leaves it.
+    @State private var isClaudeTipHidden = false
     @State var isPointerInside = false
     @FocusState private var isMoreChosen: Bool
 
@@ -21,7 +23,11 @@ struct PanelView: View {
             content
                 .frame(maxWidth: .infinity)
                 .frame(height: Self.contentHeight)
-                .overlay(alignment: .bottom) { if let message = model.message { MessageLabel(text: message) { model.message = nil } } }
+                .overlay(alignment: .bottom) {
+                    if let message = model.message { MessageLabel(text: message) { model.message = nil } }
+                }
+            // Above the icons, so that nothing in the window is covered: the window grows by its height.
+            if model.offersClaudeHelp && model.claudeAccess { ClaudeHelp { model.openClaudeHelp() } }
             footer
         }
         .padding(14)
@@ -44,6 +50,7 @@ struct PanelView: View {
         Image(systemName: "ellipsis").hidden().overlay {
             Menu {
                 Button("Change Folder…") { model.changeFolder() }
+                if model.claudeAccess { Button("Clear History") { model.clearHistory() } }
                 unpair
             } label: {
                 Image(systemName: "ellipsis").opacity(isPointerInside || isMoreChosen ? 1 : 0).frame(width: 28, height: 28).contentShape(Rectangle())
@@ -116,6 +123,18 @@ struct PanelView: View {
                 .accessibilityLabel("Keyboard shortcut")
                 .accessibilityValue(model.shortcut?.text ?? "Off")
             Spacer().overlay(alignment: [.folder, .shortcut].contains(hovered) || model.isRecording ? .leading : .trailing) { tip }
+            FooterButton(icon: model.claudeAccess ? .claudeOn : .claudeOff, isOn: model.claudeAccess) {
+                model.claudeAccess.toggle()
+                // Otherwise its tip would cover the strip that now shows how to connect Claude.
+                (hovered, isClaudeTipHidden) = (nil, true)
+            }
+                .onHover { inside in
+                    if !inside { isClaudeTipHidden = false }
+                    if !isClaudeTipHidden { hover(.claude, inside) }
+                }
+                .accessibilityLabel("Claude access")
+                .accessibilityValue(model.claudeAccess ? "On" : "Off")
+                .accessibilityHint("Lets Claude send files to your paired Macs and see your transfers")
             FooterButton(icon: model.autoLaunch ? .launchOn : .launchOff, isOn: model.autoLaunch) { model.autoLaunch.toggle() }
                 .onHover { hover(.launch, $0) }
                 .accessibilityLabel("Auto-launch")
@@ -143,7 +162,8 @@ struct PanelView: View {
                 // A long path keeps one line and loses its middle, so its start and the folder's name stay.
                 .lineLimit(isFolderTip ? 1 : nil)
                 .truncationMode(.middle)
-                .fixedSize(horizontal: false, vertical: true)
+                // The robot's has two sentences, a line each, and may reach over the icons on the left.
+                .fixedSize(horizontal: isClaudeTip, vertical: true)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
                 .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 6))
@@ -158,12 +178,14 @@ struct PanelView: View {
     private var openFolder: String { "Open \(ReceivedFolder.shown(AppModel.folder))" }
 
     private var isFolderTip: Bool { hovered == .folder && !model.isRecording }
+    private var isClaudeTip: Bool { hovered == .claude && !model.isRecording && !model.claudeAccess }
 
     private var tipText: String? {
         if model.isRecording { return "Press new keys · ⌫ turns off" }
         return switch hovered {
         case .folder: openFolder
         case .shortcut: model.shortcut.map { "Open with \($0.text)" } ?? "Shortcut off"
+        case .claude: model.claudeAccess ? "Claude access on" : "Turn on Claude access.\nMac and file names go to its AI service."
         case .launch: "Auto-launch \(model.autoLaunch ? "on" : "off")"
         case .update where model.autoUpdate && model.updateNote != nil: model.updateNote
         case .update: "Auto-update \(model.autoUpdate ? "on" : "off"), \(version)"
@@ -298,6 +320,27 @@ private struct MessageLabel: View {
         .padding(8)
         .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
         .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.primary.opacity(0.12)))
+    }
+}
+
+/// After Claude access is turned on: Claude still has to be told about Freeport. Shown until Show How is clicked or
+/// access is turned off. It never says that Claude is connected: Freeport cannot know that.
+private struct ClaudeHelp: View {
+    let open: () -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text("Now connect Claude.").font(.callout).frame(maxWidth: .infinity, alignment: .leading)
+            Button("Show How", action: open)
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
+                .accessibilityHint("Opens the instructions on superdone.co")
+        }
+        .padding(.leading, 12)
+        .padding(.trailing, 6)
+        .padding(.vertical, 6)
+        .background(Color.accentColor.opacity(0.10), in: RoundedRectangle(cornerRadius: 9))
+        .accessibilityElement(children: .contain)
     }
 }
 

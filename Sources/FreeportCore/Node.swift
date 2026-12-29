@@ -73,7 +73,7 @@ public actor Node {
 
     private let store: DeviceStore
     private let name: String
-    private let inbox: @Sendable () -> Inbox
+    private let inbox: @Sendable () -> Arrivals
     private let limits: Limits
     private let askPIN: @Sendable (_ peer: Device, _ attempt: Int) async -> String?
 
@@ -91,10 +91,10 @@ public actor Node {
 
     public init(store: DeviceStore, name: String, folder: @escaping @Sendable () -> URL,
                 askPIN: @escaping @Sendable (_ peer: Device, _ attempt: Int) async -> String?) {
-        self.init(store: store, name: name, inbox: { Inbox(folder: folder()) }, askPIN: askPIN)
+        self.init(store: store, name: name, inbox: { Arrivals(folder: folder()) }, askPIN: askPIN)
     }
 
-    init(store: DeviceStore, name: String, inbox: @escaping @Sendable () -> Inbox, limits: Limits = .init(),
+    init(store: DeviceStore, name: String, inbox: @escaping @Sendable () -> Arrivals, limits: Limits = .init(),
          askPIN: @escaping @Sendable (_ peer: Device, _ attempt: Int) async -> String?) {
         self.store = store
         self.name = name
@@ -109,7 +109,7 @@ public actor Node {
 
     /// Starts receiving and looking for other Macs. Starts again by itself if the network drops it.
     public func start() {
-        Inbox.clean(inbox().folder)
+        Arrivals.clean(inbox().folder)
         startListener()
         startBrowser()
     }
@@ -200,7 +200,13 @@ public actor Node {
 
     /// Follow it in `events`.
     @discardableResult
-    public func send(_ urls: [URL], to peer: Peer) -> UUID {
+    public func send(_ urls: [URL], to peer: Peer) -> UUID { send({ try Outbox(urls) }, to: peer) }
+
+    /// `mayPair` false: a Mac that no longer knows this one is not asked to pair, it only fails with `.forgotten`.
+    /// `mayStart` is asked once more right before the first file goes, and stops it by throwing.
+    @discardableResult
+    public func send(_ list: @escaping @Sendable () throws -> Outbox, to peer: Peer, mayPair: Bool = true,
+                     mayStart: (@Sendable () async throws -> Void)? = nil) -> UUID {
         let id = UUID()
         run(id, peer.id, peer.name, isIncoming: false) { [store, name, limits, askPIN] report in
             // At once: listing a large folder or waking the other Mac takes a while.
@@ -208,13 +214,14 @@ public actor Node {
             let wire = Wire(NWConnection(to: peer.endpoint, using: Wire.parameters(peerToPeer: true)))
             defer { wire.close() }
             // Listed before connecting, so that an unreadable file shows up at once.
-            let outbox = try Outbox(urls)
+            let outbox = try list()
             let handshake = Handshake(store: store, name: name)
             let greeting = try await withTimeout(.seconds(12)) {
                 try await wire.open()
                 return try await handshake.greet(wire, isSender: true)
             }
             guard greeting.peer.id == peer.id else { throw FreeportError.insecure }
+            guard mayPair || !greeting.needsPIN else { throw FreeportError.forgotten }
             if greeting.needsPIN {
                 // The person at the other Mac answers first.
                 report(.waiting)
@@ -222,6 +229,7 @@ public actor Node {
                 try await withTimeout(limits.question) { try await handshake.enterPIN(greeting, ask: askPIN) }
                 report(.paired)
             } else { try store.rename(greeting.peer) }
+            try await mayStart?()
             if outbox.leftOut > 0 { report(.leftOut(links: outbox.leftOut)) }
             report(.started(title: outbox.begin.title, files: outbox.begin.files, bytes: outbox.begin.bytes))
             let meter = Meter(total: outbox.begin.bytes) { report(.progress($0)) }

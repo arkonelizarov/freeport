@@ -34,6 +34,34 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// Claude may send files to the paired Macs and see them and the history of transfers. Only this switch allows it.
+    var claudeAccess: Bool {
+        get { letsClaudeIn }
+        set {
+            guard let access = claude.access else { return message = "Claude access needs this Mac's key. \(problem ?? "")" }
+            do {
+                try access.set(newValue)
+            } catch { message = error.localizedDescription }
+            // What is really written, also when that failed.
+            letsClaudeIn = access.isOn
+            // Access alone does nothing yet: Claude does not know of Freeport until the person connects it.
+            offersClaudeHelp = newValue && letsClaudeIn
+            claude.accessChanged()
+        }
+    }
+    @Published private var letsClaudeIn = false
+    /// The window says how to connect Claude, from turning access on until the help is opened or access is turned off.
+    /// Also after Freeport starts again.
+    @Published private(set) var offersClaudeHelp = UserDefaults.standard.bool(forKey: "offersClaudeHelp") {
+        didSet { UserDefaults.standard.set(offersClaudeHelp ? true : nil, forKey: "offersClaudeHelp") }
+    }
+
+    func openClaudeHelp() {
+        offersClaudeHelp = false
+        NSWorkspace.shared.open(Program.claudeHelp)
+    }
+    private let claude = ClaudeDesk(dataFolder: AppModel.dataFolder)
+
     /// Opens the window for something the person at this Mac has started. Typing goes there.
     var onNeedsWindow: () -> Void = {}
     /// Opens it for a question from another Mac: typing stays where it was.
@@ -43,11 +71,14 @@ final class AppModel: ObservableObject {
         didSet {
             lastUsed = .now
             readLoginItem()
+            if isWindowOpen, letsClaudeIn != claude.isOn { letsClaudeIn = claude.isOn }
             if isWindowOpen, isOnReadOnlyVolume, message == nil, problem == nil { message = "Move \(Program.name) to Applications." }
             if !isWindowOpen { isRecording = false }
         }
     }
     private var lastUsed = ContinuousClock.now
+    /// When Claude last asked for an update.
+    private var lastAskedUpdate: ContinuousClock.Instant?
     /// A window for choosing files or a folder is open.
     private var isChoosing = false
     /// Files are held over a Mac.
@@ -107,8 +138,35 @@ final class AppModel: ObservableObject {
         listen()
         ReceivedFolder.closeOnce(UserDefaults.standard)
         if let store { connect(with: store) }
+        startClaude()
         return true
     }
+
+    private func startClaude() {
+        // The former app only hands over to Freeport.
+        guard !Program.isFormer else { return }
+        claude.world = { [weak self] in ClaudeDesk.World(paired: self?.store?.paired ?? [], peers: self?.peers ?? []) }
+        claude.send = { [weak self] list, peer, mayStart in
+            guard let node = self?.node else { return nil }
+            return await node.send(list, to: peer, mayPair: false, mayStart: mayStart)
+        }
+        claude.cancel = { [weak self] transfer in await self?.node?.cancel(transfer) }
+        claude.onProblem = { [weak self] in self?.message = $0 }
+        claude.start()
+        letsClaudeIn = claude.isOn
+        // Claude asked for an update. Without content, so nobody can make it install anything but a signed release.
+        DistributedNotificationCenter.default().addObserver(forName: ClaudeMode.updateNow, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                // GitHub is asked at most once a minute, however often this comes.
+                guard let self, self.claude.isOn, self.lastAskedUpdate.map({ .now - $0 >= .seconds(60) }) ?? true else { return }
+                self.lastAskedUpdate = .now
+                Task { await self.updater.check(evenIfOff: true) }
+            }
+        }
+        if !letsClaudeIn { offersClaudeHelp = false }
+    }
+
+    func clearHistory() { claude.clearHistory() }
 
     /// nil in Freeport itself.
     private func handover(isQuiet: Bool) -> Handover? {
@@ -162,6 +220,9 @@ final class AppModel: ObservableObject {
         })
         self.store = store
         self.node = node
+        // Made with this Mac's key: a new key turns access off.
+        claude.access = ClaudeAccess(store: store, settings: UserDefaults.standard, service: Self.identifier)
+        letsClaudeIn = claude.isOn
         Task {
             // Both at once would be two Macs of the same name on the network.
             await old?.stop()
@@ -376,6 +437,7 @@ final class AppModel: ObservableObject {
 
     private func handle(_ event: TransferEvent) {
         lastUsed = .now
+        claude.handle(event)
         if pinShown?.transfer == event.transfer { pinShown = nil }
         if pairRequest?.transfer == event.transfer { pairRequest = nil }
         var transfer = transfers.first { $0.id == event.transfer }

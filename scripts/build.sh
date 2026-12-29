@@ -36,7 +36,21 @@ iconutil -c icns build/Freeport.iconset -o build/Freeport.icns
 xcodegen generate --quiet
 
 if [[ ${1:-} == --test ]]; then
-	xcodebuild test -quiet -project Freeport.xcodeproj -scheme Tests -destination "platform=macOS,arch=arm64" -derivedDataPath build/xcode.noindex
+	results=build/tests.xcresult
+	rm -rf "$results"
+	if ! xcodebuild test -quiet -project Freeport.xcodeproj -scheme Tests -destination "platform=macOS,arch=arm64" -derivedDataPath build/xcode.noindex \
+		-resultBundlePath "$results"; then
+		# xcodebuild may list no name at all, and never says why: the result bundle does.
+		xcrun xcresulttool get test-results summary --path "$results" 2>/dev/null | python3 -I -c '
+import json, sys
+failures = json.load(sys.stdin).get("testFailures", [])
+for failure in failures:
+    print("FAILED %s: %s" % (failure.get("testIdentifierString") or failure.get("testName"), failure.get("failureText", "").strip()), file=sys.stderr)
+if not failures:
+    print("No test failed: the run itself broke. See the log above.", file=sys.stderr)
+' || echo "The results could not be read: $results" >&2
+		exit 1
+	fi
 	finished=1
 	exit
 fi
