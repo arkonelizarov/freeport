@@ -68,16 +68,18 @@ pkill -f 'Freeport.app/Contents/MacOS/Freeport'
 rm -rf /Applications/Freeport.app
 ```
 
-3. Remove what it kept. `co.superdone.catapult` is from the time when Freeport was called Catapult:
+3. Remove what it kept. The names with `catapult` are from the time when Freeport was called Catapult:
 
 ```bash
-rm -rf ~/Library/Application\ Support/co.superdone.freeport
-for name in co.superdone.freeport co.superdone.catapult; do
+for name in co.superdone.freeport co.superdone.catapult com.arkonelizarov.catapult; do
+  rm -rf ~/Library/Application\ Support/$name
   defaults delete $name 2>/dev/null
   rm -f ~/Library/Preferences/$name.plist
   rm -rf "$(getconf DARWIN_USER_CACHE_DIR)$name"
   while security delete-generic-password -s $name >/dev/null 2>&1; do :; done
 done
+rm -f ~/Library/Application\ Support/Catapult/paired.json
+rmdir ~/Library/Application\ Support/Catapult 2>/dev/null
 ```
 
 4. If you connected Claude Code, disconnect it:
