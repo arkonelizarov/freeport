@@ -166,7 +166,7 @@ struct Dice: RandomNumberGenerator {
             }
             // Nothing next to the folder, and nothing unfinished in it.
             #expect(try FileManager.default.contentsOfDirectory(atPath: b.root.path).sorted() == around, comment)
-            #expect(!b.inboxNames.contains { $0.hasPrefix(Inbox.prefix) && $0 != ".catapult-x" && !$0.hasPrefix(".catapult-x ") }, comment)
+            #expect(!b.inboxNames.contains { $0.hasPrefix(Arrivals.prefix) && $0 != ".catapult-x" && !$0.hasPrefix(".catapult-x ") }, comment)
         }
         #expect(arrived > 10 && refused > 10, "\(arrived) arrived, \(refused) refused, seed \(dice.seed)")
     }

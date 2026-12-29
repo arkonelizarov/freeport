@@ -48,6 +48,16 @@ The short version: [SECURITY-STANDARD-SUMMARY.md](SECURITY-STANDARD-SUMMARY.md)
 - 3.14. Every file and folder gets the `com.apple.quarantine` mark. Nothing opens by itself.
 - 3.15. There are limits for the size, which must fit the free space and what was announced, the number of files, the length of paths, the number of connections from Macs that have not shown who they are, and the time to wait: for an answer while connecting and pairing, and for anything to move after that.
 
+### Claude access
+
+- 3.16. Off until the person turns it on with the robot at the bottom of the window. Turning it off stops what Claude is sending, clears its requests and the history of transfers.
+- 3.17. Turning it on keeps a new random secret in the Keychain, readable only by Freeport, and writes into the settings a code made from that secret with this Mac's key. Any program of this user can change the settings, and a forged "on" would let it send files from this Mac. Without the key no program can make the code for a secret of its own, and an old "on" put back after turning off does not fit the next secret.
+- 3.18. Only the open app sends, because only it may use the local network; a process started by Claude could make macOS ask again on Claude's behalf. Freeport --mcp copies what Claude asks for, with its own rights, into a request in `Outgoing.noindex` in Freeport's data folder, which is closed to other users and left out of Spotlight and backups. A copy on the same disk is a clone and takes no room, otherwise it may be up to 20 GB and must leave 1 GB free. Copies keep no flags, so a locked file can be removed again.
+- 3.19. The app checks the permission before every request and once more right before the first file goes. It trusts nothing in the folder: every file is opened without following a link anywhere on its way, only files with one name and folders are taken, and a file is read only if it is still the one that was listed. A link in place of the folder is removed as a link; what it leads to is not touched.
+- 3.20. A request that the app has not taken within a minute is not done, so files never go when nobody expects it any more. At most 16 requests wait at once, and one transfer for Claude runs at a time.
+- 3.21. Claude may send only to a Mac that is already paired, named exactly, never one picked for it. It cannot pair, see a PIN, receive files, forget a Mac, change the folder or clear the history.
+- 3.22. To check for an update or install one while the app is closed, Freeport --mcp looks only at whether a record of access is in the settings, without the Keychain. Forging that record gets nothing but a real update of Freeport, signed and checked as always.
+
 ## 4. macOS permissions
 
 - 4.1. Local Network: to find other Macs.
@@ -57,6 +67,8 @@ The short version: [SECURITY-STANDARD-SUMMARY.md](SECURITY-STANDARD-SUMMARY.md)
 - 5.1. The permanent key, in the Keychain. It belongs to one Mac: moved to another one, it is replaced there.
 - 5.2. The list of paired Macs, in a file only for this user.
 - 5.3. Received files, in the chosen folder. A folder that Freeport makes is closed to other users of this Mac.
+- 5.4. While Claude access is on: the secret of 3.17 in the Keychain, and the last 100 transfers of at most 30 days, with the time, the direction, the name of the Mac, the name of the top file or folder, the number of files and bytes, the result and whether Claude asked for it. Never where the files are. Cleared with **Clear History** in the ⋯ menu and when access is turned off.
+- 5.5. Copies of files that Claude asked to send, only until they have gone.
 
 ## 6. Network connections beyond the common ones
 
@@ -66,6 +78,7 @@ The short version: [SECURITY-STANDARD-SUMMARY.md](SECURITY-STANDARD-SUMMARY.md)
 
 - 7.1. On the local network, the name of the Mac, the fingerprint of its key and a number that tells two Macs with the same key apart can be seen, and how much it sends.
 - 7.2. A paired Mac can send any file. Whether to open it is up to the person.
+- 7.3. While Claude access is on, any program of this user can start Freeport --mcp and send a file that it can read to one of the paired Macs, and see their names and the history. That is what the switch allows. What Claude sees goes to its AI service.
 
 ## 8. Checklist
 

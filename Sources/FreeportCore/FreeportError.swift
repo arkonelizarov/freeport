@@ -3,6 +3,8 @@ import Foundation
 public enum FreeportError: LocalizedError, Equatable, Sendable {
     case interrupted, timedOut, cancelled, insecure, incompatible, wrongPIN, pairingPaused, declined, badData, nothingToSend, tooMany
     case unsafePath(String), unreadable(String), changed(String), noSpace, noFolder
+    /// The other Mac does not know this one any more, and pairing was not wanted.
+    case forgotten
     /// The other Mac could not take the files and says why.
     case refused(String)
     case file(String)
@@ -25,6 +27,7 @@ public enum FreeportError: LocalizedError, Equatable, Sendable {
         case .changed(let name): "“\(name)” changed while it was being sent."
         case .noSpace: "There is not enough free space."
         case .noFolder: "The folder for received files is not available."
+        case .forgotten: "The other Mac no longer knows this Mac. Pair them again in \(Program.name)'s window."
         case .refused(let reason), .file(let reason): reason
         }
     }

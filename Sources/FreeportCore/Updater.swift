@@ -75,8 +75,11 @@ public final class Updater {
         self.canRestart = canRestart
     }
 
-    /// Looks for a newer release right now and installs it.
-    public func check() async {
+    /// Looks for a newer release right now and installs it. `evenIfOff` is for Claude's request: then Auto-update does not
+    /// have to be on.
+    public func check(evenIfOff: Bool = false) async {
+        let saved = self.isEnabled
+        let isEnabled: @MainActor () -> Bool = { evenIfOff || saved() }
         guard !repository.isEmpty, !team.isEmpty, isEnabled(), !isRunning else { return }
         isRunning = true
         defer { isRunning = false }
@@ -113,6 +116,41 @@ public final class Updater {
             if !Task.isCancelled { self?.onNote(nil) }
         }
     }
+
+    // MARK: - For Claude
+
+    public var isSet: Bool { !repository.isEmpty && !team.isEmpty }
+    /// "1.1.0 (13)", as on the disk now.
+    public var installedShown: String { "\(current) (\(currentBuild))" }
+    public var installedVersion: String { current.description }
+    public var canReplace: Bool { FileManager.default.isWritableFile(atPath: installed.deletingLastPathComponent().path) }
+
+    /// The newest release's version, and whether it is newer than the copy on the disk.
+    public func latest() async throws -> (version: String, isNewer: Bool) {
+        let release = try await latestRelease()
+        return (release.version.description, current < release.version)
+    }
+
+    /// Installs the newest release now, while the app is closed: Freeport --mcp does it. The app is replaced, not opened.
+    /// `mayReplace` is asked right before the swap and stops it by throwing.
+    public func installClosed(mayReplace: @MainActor () throws -> Void) async throws {
+        guard isSet, !isRunning else { throw FreeportError.file("An update is under way already.") }
+        isRunning = true
+        defer { isRunning = false }
+        let folder = temporary.appending(path: "Freeport-update-" + UUID().uuidString)
+        defer { Unpack.remove(folder) }
+        let release = try await latestRelease()
+        guard current < release.version else { return }
+        let app = try await download(release, to: folder), build = currentBuild
+        try await verify(app, version: release.version, above: build)
+        try mayReplace()
+        // Checked again right before the swap, as the app does.
+        try await verify(app, version: release.version, above: build)
+        _ = try FileManager.default.replaceItemAt(installed, withItemAt: app)
+    }
+
+    /// The installed app is the one it claims to be: signed by the same team.
+    public var isInstalledSigned: Bool { (try? Signature.check(installed, requirement: requirement)) != nil }
 
     private func latestRelease() async throws -> Release {
         var request = URLRequest(url: try Release.latest(of: repository))

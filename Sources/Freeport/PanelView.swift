@@ -1,7 +1,7 @@
 import FreeportCore
 import SwiftUI
 
-enum FooterItem { case folder, shortcut, launch, update, quit }
+enum FooterItem { case folder, shortcut, claude, launch, update, quit }
 
 struct PanelView: View {
     @ObservedObject var model: AppModel
@@ -21,7 +21,10 @@ struct PanelView: View {
             content
                 .frame(maxWidth: .infinity)
                 .frame(height: Self.contentHeight)
-                .overlay(alignment: .bottom) { if let message = model.message { MessageLabel(text: message) { model.message = nil } } }
+                .overlay(alignment: .bottom) {
+                    if let message = model.message { MessageLabel(text: message) { model.message = nil } }
+                    else if model.offersClaudeHelp && model.claudeAccess { ClaudeHelp { model.openClaudeHelp() } }
+                }
             footer
         }
         .padding(14)
@@ -44,6 +47,7 @@ struct PanelView: View {
         Image(systemName: "ellipsis").hidden().overlay {
             Menu {
                 Button("Change Folder…") { model.changeFolder() }
+                if model.claudeAccess { Button("Clear History") { model.clearHistory() } }
                 unpair
             } label: {
                 Image(systemName: "ellipsis").opacity(isPointerInside || isMoreChosen ? 1 : 0).frame(width: 28, height: 28).contentShape(Rectangle())
@@ -116,6 +120,11 @@ struct PanelView: View {
                 .accessibilityLabel("Keyboard shortcut")
                 .accessibilityValue(model.shortcut?.text ?? "Off")
             Spacer().overlay(alignment: [.folder, .shortcut].contains(hovered) || model.isRecording ? .leading : .trailing) { tip }
+            FooterButton(icon: model.claudeAccess ? .claudeOn : .claudeOff, isOn: model.claudeAccess) { model.claudeAccess.toggle() }
+                .onHover { hover(.claude, $0) }
+                .accessibilityLabel("Claude access")
+                .accessibilityValue(model.claudeAccess ? "On" : "Off")
+                .accessibilityHint("Lets Claude send files to your paired Macs and see your transfers")
             FooterButton(icon: model.autoLaunch ? .launchOn : .launchOff, isOn: model.autoLaunch) { model.autoLaunch.toggle() }
                 .onHover { hover(.launch, $0) }
                 .accessibilityLabel("Auto-launch")
@@ -164,6 +173,7 @@ struct PanelView: View {
         return switch hovered {
         case .folder: openFolder
         case .shortcut: model.shortcut.map { "Open with \($0.text)" } ?? "Shortcut off"
+        case .claude: "Claude access \(model.claudeAccess ? "on" : "off")"
         case .launch: "Auto-launch \(model.autoLaunch ? "on" : "off")"
         case .update where model.autoUpdate && model.updateNote != nil: model.updateNote
         case .update: "Auto-update \(model.autoUpdate ? "on" : "off"), \(version)"
@@ -294,6 +304,26 @@ private struct MessageLabel: View {
         HStack(spacing: 8) {
             Text(text).font(.caption).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
             IconButton(icon: "xmark.circle.fill", label: "Close", action: close).foregroundStyle(.secondary)
+        }
+        .padding(8)
+        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.primary.opacity(0.12)))
+    }
+}
+
+/// After Claude access is turned on: Claude still has to be told about Freeport.
+private struct ClaudeHelp: View {
+    let open: () -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Now connect Claude to \(Program.name)").font(.callout)
+                Text("What Claude sees of your Macs and transfers goes to its AI service.").font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Button("Show How", action: open).controlSize(.small).accessibilityHint("Opens the instructions on superdone.co")
         }
         .padding(8)
         .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8))

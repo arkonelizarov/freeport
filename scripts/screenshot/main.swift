@@ -2,8 +2,16 @@
 import AppKit
 import SwiftUI
 
+/// Pixels per point. Pictures for a letter are drawn sharper.
+nonisolated(unsafe) var scale = 2.0
+
+final class SharpWindow: NSWindow {
+    var scale = 2.0
+    override var backingScaleFactor: CGFloat { scale }
+}
+
 func bitmap(_ size: NSSize, _ draw: () -> Void) -> NSBitmapImageRep {
-    let image = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width * 2), pixelsHigh: Int(size.height * 2), bitsPerSample: 8,
+    let image = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width * scale), pixelsHigh: Int(size.height * scale), bitsPerSample: 8,
                                  samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
     image.size = size
     NSGraphicsContext.saveGraphicsState()
@@ -27,8 +35,20 @@ MainActor.assumeIsolated {
         view.frame = NSRect(origin: .zero, size: view.fittingSize)
         view.layoutSubtreeIfNeeded()
         RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        let size = view.bounds.size
+        // Sharper than the screen: a window that says it has more pixels per point, so text and icons are drawn for it.
+        var window: SharpWindow?
+        if scale != 2 {
+            window = SharpWindow(contentRect: view.frame, styleMask: .borderless, backing: .buffered, defer: false)
+            window!.scale = scale
+            window!.contentView = view
+            view.layoutSubtreeIfNeeded()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+        }
         let shot = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
         view.cacheDisplay(in: view.bounds, to: shot)
+        shot.size = size
+        _ = window
         let margin = 40.0, rect = NSRect(origin: NSPoint(x: margin, y: margin), size: view.bounds.size)
         return bitmap(NSSize(width: rect.width + 2 * margin, height: rect.height + 2 * margin)) {
             let shape = NSBezierPath(roundedRect: rect, xRadius: 12, yRadius: 12), context = NSGraphicsContext.current!.cgContext
@@ -62,6 +82,12 @@ MainActor.assumeIsolated {
         (model.problem, model.updateNote) = (problem, note)
         return model
     }
+    /// Claude access just turned on.
+    @MainActor func claude() -> AppModel {
+        let model = AppModel([air, mini])
+        (model.claudeAccess, model.offersClaudeHelp) = (true, true)
+        return model
+    }
     let names = ["MacBook Air", "Mac mini", "Mac Studio", "iMac in the kitchen", "MacBook Pro"]
     let many = names.enumerated().map { $1 == "Mac mini" ? transfer(.moving, 62) : Row(id: $1, name: $1, caption: "Drop files here") }
     let shots = [
@@ -87,8 +113,25 @@ MainActor.assumeIsolated {
         shoot(special(problem: "Freeport could not read its key from the Keychain. Quit Freeport and open it again.")),
         shoot(AppModel([transfer(.done, 100)]), dark: true),
         shoot(AppModel([air, mini]), isPointerInside: true), shoot(AppModel([air, mini]), dark: true, isPointerInside: true),
+        shoot(AppModel([air, mini]), hovered: .claude), shoot(claude(), hovered: .claude), shoot(claude()), shoot(claude(), dark: true),
     ]
     precondition(Set(shots.map(\.size.height)).count == 1, "The window must not change its size.")
+    // For a letter about Claude access: one Mac, the robot on. Kept out of docs by build.sh.
+    if CommandLine.arguments.count > 2 {
+        let extra = URL(filePath: CommandLine.arguments[2])
+        scale = 4
+        defer { scale = 2 }
+        let macBook = Row(id: "1", name: "MacBook", caption: "Drop files here")
+        @MainActor func one(help: Bool) -> AppModel {
+            let model = AppModel([macBook])
+            (model.claudeAccess, model.offersClaudeHelp) = (true, help)
+            return model
+        }
+        for (name, shot) in [("claude-macbook", shoot(one(help: false))), ("claude-macbook-help", shoot(one(help: true))),
+                             ("claude-macbook-dark", shoot(one(help: false), dark: true))] {
+            try! shot.representation(using: .png, properties: [:])!.write(to: extra.appending(path: name + ".png"))
+        }
+    }
     let columns = 4, lines = (shots.count + 3) / 4, cell = shots[0].size
     save(bitmap(NSSize(width: cell.width * CGFloat(columns), height: cell.height * CGFloat(lines))) {
         NSColor(white: 0.93, alpha: 1).set()

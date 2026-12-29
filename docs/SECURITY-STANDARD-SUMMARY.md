@@ -22,12 +22,14 @@
 - 2.4. Files arrive only in the folder you chose and do not open by themselves.
 - 2.5. macOS checks an app that was sent to you before its first start.
 - 2.6. Click **Unpair**, and that Mac can send nothing more.
+- 2.7. Claude can send files only after you turn on Claude access in the window, and only to Macs you have already paired. It cannot pair Macs or receive files. Turn access off, and what it is sending stops.
 
 ## 3. What is stored
 
 - 3.1. The key of your Mac, in the Keychain.
 - 3.2. The list of paired Macs.
 - 3.3. Received files, in your folder.
+- 3.4. While Claude access is on: the last 100 transfers of 30 days, by name only. **Clear History** in the ⋯ menu removes them, and so does turning access off.
 
 ## 4. Permissions
 
@@ -41,5 +43,6 @@
 
 - 6.1. On the local network others can see the name of your Mac and that Freeport runs on it.
 - 6.2. A paired Mac can send any file. Whether to open it is up to you.
+- 6.3. With Claude access on, other apps of yours can ask Freeport to send files too. What Claude sees goes to its AI service.
 
 In detail: [SECURITY-STANDARD.md](SECURITY-STANDARD.md)

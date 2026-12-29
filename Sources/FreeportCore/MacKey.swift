@@ -86,6 +86,9 @@ public enum MacKey {
         SecItemDelete(item(service, in: keychain) as CFDictionary) == errSecSuccess
     }
 
+    /// Whether reading would not ask for the password.
+    static func isUnlocked(_ keychain: SecKeychain? = nil) -> Bool { (Legacy() as any LockReader).isUnlocked(keychain) }
+
     private static func item(_ service: String, in keychain: SecKeychain?) -> [CFString: Any] {
         var item: [CFString: Any] = [kSecClass: kSecClassGenericPassword, kSecAttrService: service, kSecAttrAccount: "This Mac"]
         if let keychain { item[kSecMatchSearchList] = [keychain] }

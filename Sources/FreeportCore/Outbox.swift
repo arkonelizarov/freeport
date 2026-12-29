@@ -37,8 +37,18 @@ struct Entry: Codable, Sendable {
 }
 
 /// What will be sent: every file and folder, listed before the first byte leaves.
-struct Outbox: Sendable {
-    private struct Item { let entry: Entry; let url: URL }
+public struct Outbox: Sendable {
+    private struct Item {
+        let entry: Entry
+        let source: Source
+        var name: String { entry.path.components(separatedBy: "/").last ?? entry.path }
+    }
+
+    private enum Source {
+        case url(URL)
+        /// Under a folder that is held open, and opened again only if it is still the same file.
+        case inside(Descriptor, device: Int32, inode: UInt64)
+    }
 
     private var items: [Item] = []
     private(set) var begin = Begin()
@@ -68,7 +78,7 @@ struct Outbox: Sendable {
         guard lstat(url.path, &info) == 0 else { throw FreeportError.unreadable(url.lastPathComponent) }
         let modified = Double(info.st_mtimespec.tv_sec) + Double(info.st_mtimespec.tv_nsec) / 1e9
         func append(_ kind: Entry.Kind, size: Int64 = 0, target: String? = nil) {
-            items.append(Item(entry: Entry(path: path, kind: kind, size: size, mode: info.st_mode & 0o777, modified: modified, target: target), url: url))
+            items.append(Item(entry: Entry(path: path, kind: kind, size: size, mode: info.st_mode & 0o777, modified: modified, target: target), source: .url(url)))
         }
         do {
             switch info.st_mode & S_IFMT {
@@ -89,6 +99,63 @@ struct Outbox: Sendable {
         } catch let error as FreeportError { throw error }
         catch is CancellationError { throw FreeportError.cancelled }
         catch { throw FreeportError.unreadable(url.lastPathComponent) }
+    }
+
+    /// What Claude asked to send: the copies in a request's folder. Anything else than files and folders refuses all of it,
+    /// because another program could have put it there.
+    init(inside folder: Descriptor) throws {
+        let names = (folder.names ?? []).filter { $0 != ".DS_Store" }.sorted()
+        for name in names { try add(name, inside: folder) }
+        guard let first = names.first, !items.isEmpty else { throw FreeportError.nothingToSend }
+        begin.title = names.count == 1 ? first : "\(names.count) items"
+    }
+
+    private mutating func add(_ path: String, inside folder: Descriptor) throws {
+        try Task.checkCancellation()
+        let name = path.components(separatedBy: "/").last ?? path
+        guard items.count < Entry.limit else { throw FreeportError.tooMany }
+        guard path.utf8.count <= Entry.maxPath, let item = Descriptor.open(path, in: folder, flags: O_RDONLY | O_NOFOLLOW_ANY | O_NONBLOCK),
+              let info = item.info else { throw FreeportError.unsafePath(name) }
+        let modified = Double(info.st_mtimespec.tv_sec) + Double(info.st_mtimespec.tv_nsec) / 1e9
+        let entry = { (kind: Entry.Kind, size: Int64) in Entry(path: path, kind: kind, size: size, mode: info.st_mode & 0o777, modified: modified) }
+        switch info.st_mode & S_IFMT {
+        case S_IFREG where info.st_nlink == 1:
+            items.append(Item(entry: entry(.file, info.st_size), source: .inside(folder, device: info.st_dev, inode: info.st_ino)))
+            begin.files += 1
+            begin.bytes += info.st_size
+        case S_IFDIR:
+            items.append(Item(entry: entry(.folder, 0), source: .inside(folder, device: info.st_dev, inode: info.st_ino)))
+            guard let names = item.names else { throw FreeportError.unreadable(name) }
+            for inner in names.sorted() where inner != ".DS_Store" { try add(path + "/" + inner, inside: folder) }
+        default: throw FreeportError.unsafePath(name)
+        }
+    }
+
+    /// The name and size of what is sent.
+    public var summary: (title: String, files: Int, bytes: Int64) { (begin.title, begin.files, begin.bytes) }
+
+    /// Opens the first file as sending does. For tests.
+    func readFirstFile() throws {
+        guard let item = items.first(where: { $0.entry.kind == .file }) else { return }
+        _ = try open(item)
+    }
+
+    private func open(_ item: Item) throws -> FileHandle {
+        switch item.source {
+        case .url(let url):
+            guard let file = try? FileHandle(forReadingFrom: url) else { throw FreeportError.unreadable(item.name) }
+            return file
+        case .inside(let folder, let device, let inode):
+            let fd = openat(folder.fd, item.entry.path, O_RDONLY | O_NOFOLLOW_ANY | O_NONBLOCK | O_CLOEXEC)
+            guard fd >= 0 else { throw FreeportError.unsafePath(item.name) }
+            let file = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+            var info = stat()
+            guard fstat(fd, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_nlink == 1, info.st_dev == device, info.st_ino == inode else {
+                throw FreeportError.changed(item.name)
+            }
+            _ = fcntl(fd, F_SETFL, 0)
+            return file
+        }
     }
 
     func send(over channel: SecureChannel, progress: @escaping @Sendable (Int64) -> Void) async throws {
@@ -113,14 +180,14 @@ struct Outbox: Sendable {
             let entry = item.entry
             try await channel.send(.entry, json: entry)
             guard entry.kind == .file, entry.size > 0 else { continue }
-            guard let file = try? FileHandle(forReadingFrom: item.url) else { throw FreeportError.unreadable(item.url.lastPathComponent) }
+            let file = try open(item)
             defer { try? file.close() }   // only read, so nothing can be lost
             var left = entry.size
             while left > 0 {
                 guard let data = try? file.read(upToCount: Int(min(left, Int64(SecureChannel.chunk)))) else {
-                    throw FreeportError.unreadable(item.url.lastPathComponent)
+                    throw FreeportError.unreadable(item.name)
                 }
-                guard !data.isEmpty else { throw FreeportError.changed(item.url.lastPathComponent) }
+                guard !data.isEmpty else { throw FreeportError.changed(item.name) }
                 try await channel.send(.data, data)
                 left -= Int64(data.count)
                 sent += Int64(data.count)
