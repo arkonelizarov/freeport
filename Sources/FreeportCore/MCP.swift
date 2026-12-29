@@ -91,20 +91,25 @@ public enum MCPValue: Equatable, Sendable {
 
 /// What an argument may be. Checked before a tool is called: anything else turns the whole call away.
 public indirect enum MCPSchema: Sendable {
-    /// `prefix` is what it must begin with, such as "/" for a full path.
-    case string(minLength: Int, maxLength: Int, prefix: String? = nil)
+    /// `prefixes` are what it may begin with, such as "/" and "~/" for a path; empty for anything.
+    case string(minLength: Int, maxLength: Int, prefixes: [String])
+
+    /// One beginning it must have, such as "/" for a full path, or nil for anything.
+    public static func string(minLength: Int, maxLength: Int, prefix: String? = nil) -> MCPSchema {
+        .string(minLength: minLength, maxLength: maxLength, prefixes: prefix.map { [$0] } ?? [])
+    }
     case integer(minimum: Int, maximum: Int)
     case boolean
     case array(of: MCPSchema, minItems: Int, maxItems: Int)
 
     func accepts(_ value: Any) -> Bool {
         switch self {
-        case .string(let least, let most, let prefix):
+        case .string(let least, let most, let prefixes):
             guard let text = value as? String else { return false }
             let length = text.unicodeScalars.count
             // The system takes a text only up to U+0000: a path with one would name another file than the one checked.
             guard !text.unicodeScalars.contains("\u{0}") else { return false }
-            return (least...most).contains(length) && (prefix.map(text.hasPrefix) ?? true)
+            return (least...most).contains(length) && (prefixes.isEmpty || prefixes.contains(where: text.hasPrefix))
         case .integer(let least, let most):
             guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID(), let whole = Int(exactly: number) else { return false }
             return (least...most).contains(whole)
@@ -120,9 +125,12 @@ public indirect enum MCPSchema: Sendable {
     func json(_ description: String?) -> [String: Any] {
         var json: [String: Any]
         switch self {
-        case .string(let least, let most, let prefix):
+        case .string(let least, let most, let prefixes):
             json = ["type": "string", "minLength": least, "maxLength": most]
-            if let prefix { json["pattern"] = "^" + prefix.map { #"\^$.|?*+()[]{}"#.contains($0) ? "\\\($0)" : String($0) }.joined() }
+            func escaped(_ text: String) -> String { text.map { #"\^$.|?*+()[]{}"#.contains($0) ? "\\\($0)" : String($0) }.joined() }
+            // One beginning stays "^/", as before; several become "^(/|~/)".
+            if prefixes.count == 1 { json["pattern"] = "^" + escaped(prefixes[0]) }
+            if prefixes.count > 1 { json["pattern"] = "^(" + prefixes.map(escaped).joined(separator: "|") + ")" }
         case .integer(let least, let most): json = ["type": "integer", "minimum": least, "maximum": most]
         case .boolean: json = ["type": "boolean"]
         case .array(let item, let least, let most): json = ["type": "array", "items": item.json(nil), "minItems": least, "maxItems": most]

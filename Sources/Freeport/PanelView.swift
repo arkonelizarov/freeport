@@ -23,8 +23,9 @@ struct PanelView: View {
                 .frame(height: Self.contentHeight)
                 .overlay(alignment: .bottom) {
                     if let message = model.message { MessageLabel(text: message) { model.message = nil } }
-                    else if model.offersClaudeHelp && model.claudeAccess { ClaudeHelp { model.openClaudeHelp() } }
                 }
+            // Above the icons, so that nothing in the window is covered: the window grows by its height.
+            if model.offersClaudeHelp && model.claudeAccess { ClaudeHelp { model.openClaudeHelp() } }
             footer
         }
         .padding(14)
@@ -152,7 +153,8 @@ struct PanelView: View {
                 // A long path keeps one line and loses its middle, so its start and the folder's name stay.
                 .lineLimit(isFolderTip ? 1 : nil)
                 .truncationMode(.middle)
-                .fixedSize(horizontal: false, vertical: true)
+                // The robot's has two sentences, a line each, and may reach over the icons on the left.
+                .fixedSize(horizontal: isClaudeTip, vertical: true)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
                 .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 6))
@@ -167,13 +169,14 @@ struct PanelView: View {
     private var openFolder: String { "Open \(ReceivedFolder.shown(AppModel.folder))" }
 
     private var isFolderTip: Bool { hovered == .folder && !model.isRecording }
+    private var isClaudeTip: Bool { hovered == .claude && !model.isRecording && !model.claudeAccess }
 
     private var tipText: String? {
         if model.isRecording { return "Press new keys · ⌫ turns off" }
         return switch hovered {
         case .folder: openFolder
         case .shortcut: model.shortcut.map { "Open with \($0.text)" } ?? "Shortcut off"
-        case .claude: "Claude access \(model.claudeAccess ? "on" : "off")"
+        case .claude: model.claudeAccess ? "Claude access on" : "Turn on Claude access.\nMac and file names go to its AI service."
         case .launch: "Auto-launch \(model.autoLaunch ? "on" : "off")"
         case .update where model.autoUpdate && model.updateNote != nil: model.updateNote
         case .update: "Auto-update \(model.autoUpdate ? "on" : "off"), \(version)"
@@ -311,23 +314,24 @@ private struct MessageLabel: View {
     }
 }
 
-/// After Claude access is turned on: Claude still has to be told about Freeport.
+/// After Claude access is turned on: Claude still has to be told about Freeport. Shown until Show How is clicked or
+/// access is turned off. It never says that Claude is connected: Freeport cannot know that.
 private struct ClaudeHelp: View {
     let open: () -> Void
 
     var body: some View {
         HStack(spacing: 8) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Now connect Claude to \(Program.name)").font(.callout)
-                Text("What Claude sees of your Macs and transfers goes to its AI service.").font(.caption).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Button("Show How", action: open).controlSize(.small).accessibilityHint("Opens the instructions on superdone.co")
+            Text("Now connect Claude.").font(.callout).frame(maxWidth: .infinity, alignment: .leading)
+            Button("Show How", action: open)
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
+                .accessibilityHint("Opens the instructions on superdone.co")
         }
-        .padding(8)
-        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
-        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.primary.opacity(0.12)))
+        .padding(.leading, 12)
+        .padding(.trailing, 6)
+        .padding(.vertical, 6)
+        .background(Color.accentColor.opacity(0.10), in: RoundedRectangle(cornerRadius: 9))
+        .accessibilityElement(children: .contain)
     }
 }
 

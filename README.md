@@ -10,7 +10,7 @@ Press ⌥⌘S, drop a file, and it is on your other Mac.
 
 ### [Download for Mac](https://github.com/arkonelizarov/freeport/releases/latest/download/Freeport.dmg)
 
-<img src="docs/screenshot.png" width="370" alt="The Freeport window: two Macs, with photos on their way to one of them">
+<img src="docs/screenshot.png" width="370" alt="The Freeport window: two Macs, with photos on their way to one of them, and the folder, keyboard shortcut, Claude access, Auto-launch, Auto-update and Quit buttons below">
 
 </div>
 

@@ -115,7 +115,8 @@ MainActor.assumeIsolated {
         shoot(AppModel([air, mini]), isPointerInside: true), shoot(AppModel([air, mini]), dark: true, isPointerInside: true),
         shoot(AppModel([air, mini]), hovered: .claude), shoot(claude(), hovered: .claude), shoot(claude()), shoot(claude(), dark: true),
     ]
-    precondition(Set(shots.map(\.size.height)).count == 1, "The window must not change its size.")
+    // Only the strip after Claude access is turned on makes the window taller.
+    precondition(Set(shots.filter { $0.size.height > 0 }.map(\.size.height)).count <= 2, "The window must not change its size.")
     // For a letter about Claude access: one Mac, the robot on. Kept out of docs by build.sh.
     if CommandLine.arguments.count > 2 {
         let extra = URL(filePath: CommandLine.arguments[2])
@@ -128,7 +129,10 @@ MainActor.assumeIsolated {
             return model
         }
         for (name, shot) in [("claude-macbook", shoot(one(help: false))), ("claude-macbook-help", shoot(one(help: true))),
-                             ("claude-macbook-dark", shoot(one(help: false), dark: true))] {
+                             ("claude-macbook-dark", shoot(one(help: false), dark: true)),
+                             ("claude-macbook-help-dark", shoot(one(help: true), dark: true)),
+                             ("claude-off-tip", shoot(AppModel([macBook]), hovered: .claude)),
+                             ("claude-off-tip-dark", shoot(AppModel([macBook]), dark: true, hovered: .claude))] {
             try! shot.representation(using: .png, properties: [:])!.write(to: extra.appending(path: name + ".png"))
         }
     }

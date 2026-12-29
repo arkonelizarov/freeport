@@ -284,4 +284,24 @@ final class MCPTests: XCTestCase {
         let server = MCPServer(app(answer: answer))
         do { let value = result(await call(server, "check_now", [:]))["isError"] as? Bool; XCTAssertEqual(value, false) }
     }
+
+    /// A path may begin with "/" or "~/", but not with "~name/"; one beginning still works as before.
+    func testTakesSeveralBeginnings() {
+        let path = MCPSchema.string(minLength: 2, maxLength: 20, prefixes: ["/", "~/"])
+        for good in ["/a.png", "~/Desktop/a.png", "~/"] { XCTAssertTrue(path.accepts(good), good) }
+        for bad in ["~name/a.png", "~", "a.png", "./a.png", " /a.png", "~\\/a", "/a\u{0}"] { XCTAssertFalse(path.accepts(bad), bad) }
+        XCTAssertEqual(path.json(nil)["pattern"] as? String, "^(/|~/)")
+        let one = MCPSchema.string(minLength: 2, maxLength: 20, prefix: "/")
+        XCTAssertTrue(one.accepts("/a"))
+        XCTAssertFalse(one.accepts("~/a"))
+        XCTAssertEqual(one.json(nil)["pattern"] as? String, "^/")
+        let any = MCPSchema.string(minLength: 1, maxLength: 5)
+        XCTAssertTrue(any.accepts("text"))
+        XCTAssertNil(any.json(nil)["pattern"])
+        // The pattern means what the check does.
+        let pattern = try! NSRegularExpression(pattern: path.json(nil)["pattern"] as! String)
+        for text in ["/a.png", "~/a.png", "~name/a.png", "a.png"] {
+            XCTAssertEqual(pattern.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil, path.accepts(text), text)
+        }
+    }
 }
