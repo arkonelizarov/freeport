@@ -38,8 +38,6 @@ To remove Freeport, turn off Auto-launch, quit, and move it to the Trash. Your r
 
 ## Use with Claude
 
-Claude can send files to your other Macs with Freeport, tell you which Macs are around, list recent transfers and update Freeport. For example: "Send the report on my Desktop to the Mac mini."
-
 1. Click the robot at the bottom of the Freeport window to turn on Claude access. It is off until you do.
 2. In Terminal, run:
 
@@ -47,13 +45,14 @@ Claude can send files to your other Macs with Freeport, tell you which Macs are 
 claude mcp add --scope user freeport -- /Applications/Freeport.app/Contents/MacOS/Freeport --mcp
 ```
 
-3. Keep Freeport open on both Macs, then ask Claude.
+3. With Freeport open on both Macs, ask Claude, for example:
+   - "Send the report on my Desktop to the Mac mini."
+   - "Which of my Macs are around?"
+   - "Did the photos reach the MacBook?"
 
-Claude sends only to Macs you have already paired. It cannot pair Macs, see a PIN or receive files. Claude Code asks you before each send unless you tell it not to; we suggest you let it keep asking. Files still go straight from one Mac to the other; what Claude reads, such as the names of your Macs and of the files, goes to its AI service. While access is on, Freeport keeps a list of the last 100 transfers of 30 days, names only, so Claude can tell you how they went. **Clear History** in the ⋯ menu erases it, and so does turning access off, which also stops what Claude is sending.
+Claude sends only to Macs you have already paired. The names of your Macs and of the files it reads go to its AI service; the files themselves go straight from one Mac to the other. Claude can make mistakes or follow text it reads in a file name, so let Claude Code keep asking you before it sends anything.
 
-After an update, reconnect Freeport to use the new version: type `/mcp` in Claude Code, or quit and reopen the Claude app.
-
-Step-by-step help, with what to do if Claude does not find Freeport: [superdone.co/freeport#claude](https://superdone.co/freeport#claude). What each tool does is listed in [docs/mcp-tools.json](docs/mcp-tools.json).
+Step-by-step help: [superdone.co/freeport#claude](https://superdone.co/freeport#claude).
 
 ## Questions
 

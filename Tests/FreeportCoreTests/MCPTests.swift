@@ -224,6 +224,7 @@ final class MCPTests: XCTestCase {
     }
 
     func testFinishesWhatHasBegunAndBeginsNothingNew() async {
+        let (begun, begin) = AsyncStream.makeStream(of: Never.self)
         var steps: [Int] = []
         var written: [Data] = []
         var ended = false
@@ -232,7 +233,12 @@ final class MCPTests: XCTestCase {
             var done = 0
             for step in 1...3 {
                 if call.isStopped { break }
-                try? await Task.sleep(for: .milliseconds(30))
+                if step == 2 {
+                    // In the middle of this step until the end has come, however fast the Mac is.
+                    begin.finish()
+                    let clock = ContinuousClock(), limit = clock.now + .seconds(10)
+                    while !call.isStopped, clock.now < limit { try? await Task.sleep(for: .milliseconds(5)) }
+                }
                 steps.append(step)
                 done += 1
             }
@@ -240,13 +246,13 @@ final class MCPTests: XCTestCase {
         }
         let session = MCPSession(server: MCPServer(MCPApp(name: "t", title: "T", version: "1", instructions: "", tools: [slow],
                                                           isAllowed: { true }, whereToAllow: "", replacedBy: { nil })),
-                                 write: { written.append($0); return true }, exit: { _ in ended = true }, endLimit: .seconds(5))
+                                 write: { written.append($0); return true }, exit: { _ in ended = true }, endLimit: .seconds(20))
         let request: [String: Any] = ["jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": ["name": "slow_steps", "_meta": Self.now]]
         await session.inbox.put(line(request))
         await session.inbox.put(line(request.merging(["id": 2]) { $1 }))
         let serving = Task { await session.serve() }
-        try? await Task.sleep(for: .milliseconds(45))
-        // As if stdin were closed or a signal came during the first step.
+        for await _ in begun {}
+        // As if stdin were closed or a signal came during the second step.
         await session.end()
         await serving.value
         XCTAssertTrue(ended)
