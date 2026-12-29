@@ -52,6 +52,8 @@ claude mcp add --scope user freeport -- /Applications/Freeport.app/Contents/MacO
 
 Claude sends only to Macs you have already paired. The names of your Macs and of the files it reads go to its AI service; the files themselves go straight from one Mac to the other. Claude can make mistakes or follow text it reads in a file name, so let Claude Code keep asking you before it sends anything.
 
+While Claude access is on, Freeport keeps the names of the last 100 transfers from the past 30 days, so Claude can tell you what arrived. To erase them, click **⋯** and choose **Clear History**, or turn the robot off.
+
 Step-by-step help: [superdone.co/freeport#claude](https://superdone.co/freeport#claude).
 
 ## Questions
